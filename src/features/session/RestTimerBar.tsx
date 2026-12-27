@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Minus, Plus, SkipForward, Timer } from 'lucide-react';
 import { formatSecondsMMSS } from '../../utils/calculations';
+import { triggerHaptic } from '../../utils/haptics';
 
 export interface ActiveRestTimer {
   endTimeMs: number;
@@ -64,8 +65,8 @@ export function RestTimerBar({
       if (diffMs <= 0 && completedRef.current !== timer.endTimeMs) {
         completedRef.current = timer.endTimeMs;
         if (soundEnabled) playRestCompleteChime();
-        if (vibrationEnabled && typeof navigator.vibrate === 'function') {
-          navigator.vibrate([120, 80, 120]);
+        if (vibrationEnabled) {
+          triggerHaptic([120, 80, 120]);
         }
       }
     };
@@ -100,13 +101,13 @@ export function RestTimerBar({
         className={`max-w-xl mx-auto pointer-events-auto rounded-2xl border shadow-2xl overflow-hidden transition-colors ${
           isDone
             ? 'bg-emeraldset-600/20 border-emeraldset-500/50 backdrop-blur-md'
-            : 'bg-obsidian-850/95 border-amberfit-500/35 backdrop-blur-md'
+            : 'bg-obsidian-850/95 border-cadence-500/35 backdrop-blur-md'
         }`}
       >
         <div className="h-1 bg-white/5 w-full">
           <div
             className={`h-full transition-all duration-300 ${
-              isDone ? 'bg-emeraldset-400' : 'bg-amberfit-500'
+              isDone ? 'bg-emeraldset-400' : 'bg-cadence-500'
             }`}
             style={{ width: `${pct}%` }}
           />
@@ -118,7 +119,7 @@ export function RestTimerBar({
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 isDone
                   ? 'bg-emeraldset-500 text-obsidian-950'
-                  : 'bg-amberfit-500/15 text-amberfit-400'
+                  : 'bg-cadence-500/15 text-cadence-400'
               }`}
             >
               <Timer className="w-4 h-4" />

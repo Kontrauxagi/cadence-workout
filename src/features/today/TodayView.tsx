@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Building2,
   Calendar,
+  CalendarPlus,
   Dumbbell,
   Flame,
   Home,
@@ -10,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type {
+  EquipmentProfile,
   Exercise,
   WeightUnit,
   WorkoutPreset,
@@ -27,9 +29,13 @@ interface TodayViewProps {
   exercises: Exercise[];
   sessions: WorkoutSession[];
   activeSession?: WorkoutSession;
+  activeProfile?: EquipmentProfile;
   preferredUnit: WeightUnit;
+  userBodyweightLb: number;
   onStartPreset: (preset: WorkoutPreset) => Promise<void>;
   onStartBlankGym: () => Promise<void>;
+  onStartQuickLog: () => Promise<void>;
+  onOpenProfiles: () => void;
   onResumeActive: () => void;
 }
 
@@ -38,9 +44,13 @@ export function TodayView({
   exercises,
   sessions,
   activeSession,
+  activeProfile,
   preferredUnit,
+  userBodyweightLb,
   onStartPreset,
   onStartBlankGym,
+  onStartQuickLog,
+  onOpenProfiles,
   onResumeActive,
 }: TodayViewProps) {
   const exerciseMap = useMemo(
@@ -66,9 +76,14 @@ export function TodayView({
   const lastStats = useMemo(
     () =>
       activity.lastSession
-        ? calculateSessionStats(activity.lastSession, exerciseMap, preferredUnit)
+        ? calculateSessionStats(
+            activity.lastSession,
+            exerciseMap,
+            preferredUnit,
+            userBodyweightLb
+          )
         : null,
-    [activity.lastSession, exerciseMap, preferredUnit]
+    [activity.lastSession, exerciseMap, preferredUnit, userBodyweightLb]
   );
 
   const dayA = presets.find((p) => p.id === 'preset-day-a' || p.code === 'A');
@@ -94,20 +109,37 @@ export function TodayView({
   return (
     <section id="today-dashboard" className="space-y-5">
       {/* Top Header */}
-      <header className="flex items-center justify-between gap-3">
+      <header className="flex items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-amberfit-400">
-            IronLog PWA
+          <p className="text-xs font-bold uppercase tracking-widest text-cadence-400">
+            Cadence
           </p>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">
             Today
           </h1>
         </div>
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-obsidian-900 border border-white/10 text-xs font-semibold text-slate-300">
-          <Flame className="w-3.5 h-3.5 text-amberfit-400" />
-          <span className="font-mono tabular-nums">
-            {activity.weeklyCount} this wk
-          </span>
+        <div className="flex items-center gap-1.5">
+          {activeProfile && (
+            <button
+              id="today-profile-switcher"
+              type="button"
+              onClick={onOpenProfiles}
+              className="min-h-[38px] px-3 rounded-full bg-obsidian-900 border border-white/10 text-xs font-semibold text-slate-200 hover:border-cadence-500/40 inline-flex items-center gap-1.5"
+            >
+              {activeProfile.location === 'gym' ? (
+                <Building2 className="w-3.5 h-3.5 text-cadence-400" />
+              ) : (
+                <Home className="w-3.5 h-3.5 text-cadence-400" />
+              )}
+              <span>{activeProfile.location === 'gym' ? 'Gym' : 'Home'}</span>
+            </button>
+          )}
+          <div className="min-h-[38px] flex items-center gap-1.5 px-3 rounded-full bg-obsidian-900 border border-white/10 text-xs font-semibold text-slate-300">
+            <Flame className="w-3.5 h-3.5 text-cadence-400" />
+            <span className="font-mono tabular-nums">
+              {activity.weeklyCount} / wk
+            </span>
+          </div>
         </div>
       </header>
 
@@ -118,7 +150,7 @@ export function TodayView({
           className="surface-elevated rounded-3xl p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amberfit-400">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cadence-400">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Next Up in Rotation</span>
             </div>
@@ -169,7 +201,7 @@ export function TodayView({
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amberfit-400">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-cadence-400">
                     <Home className="w-3.5 h-3.5" />
                     Preset A
                   </span>
@@ -184,7 +216,7 @@ export function TodayView({
               </div>
               <div className="flex items-center justify-between text-xs font-semibold text-slate-300 pt-1 border-t border-white/5">
                 <span>Arms &amp; Shoulders</span>
-                <ArrowRight className="w-4 h-4 text-amberfit-400" />
+                <ArrowRight className="w-4 h-4 text-cadence-400" />
               </div>
             </button>
           )}
@@ -198,7 +230,7 @@ export function TodayView({
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amberfit-400">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-cadence-400">
                     <Home className="w-3.5 h-3.5" />
                     Preset B
                   </span>
@@ -213,7 +245,7 @@ export function TodayView({
               </div>
               <div className="flex items-center justify-between text-xs font-semibold text-slate-300 pt-1 border-t border-white/5">
                 <span>Back, Chest &amp; Arms</span>
-                <ArrowRight className="w-4 h-4 text-amberfit-400" />
+                <ArrowRight className="w-4 h-4 text-cadence-400" />
               </div>
             </button>
           )}
@@ -222,7 +254,7 @@ export function TodayView({
             id="quick-start-blank-gym"
             type="button"
             onClick={onStartBlankGym}
-            className="surface-card rounded-2xl p-4 text-left hover:border-white/20 active:scale-[0.99] transition-all flex flex-col justify-between gap-3 sm:col-span-2"
+            className="surface-card rounded-2xl p-4 text-left hover:border-white/20 active:scale-[0.99] transition-all flex flex-col justify-between gap-3"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -231,14 +263,39 @@ export function TodayView({
                   Commercial Gym
                 </span>
                 <p className="text-base font-bold text-white mt-1">
-                  Start Blank Gym Session
+                  Blank Gym Session
                 </p>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Opens gym gear picker for machines, cables, benches, Smith, and cardio.
+                  Machines, cables, Smith, benches &amp; cardio consoles.
                 </p>
               </div>
-              <div className="w-10 h-10 rounded-2xl bg-emeraldset-500/15 border border-emeraldset-500/30 flex items-center justify-center text-emeraldset-400 shrink-0">
-                <Dumbbell className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-xl bg-emeraldset-500/15 border border-emeraldset-500/30 flex items-center justify-center text-emeraldset-400 shrink-0">
+                <Dumbbell className="w-4 h-4" />
+              </div>
+            </div>
+          </button>
+
+          <button
+            id="quick-start-quick-log"
+            type="button"
+            onClick={onStartQuickLog}
+            className="surface-card rounded-2xl p-4 text-left hover:border-white/20 active:scale-[0.99] transition-all flex flex-col justify-between gap-3"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-cadence-400">
+                  <CalendarPlus className="w-3.5 h-3.5" />
+                  Retroactive / Casual
+                </span>
+                <p className="text-base font-bold text-white mt-1">
+                  Quick Log
+                </p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  No rest timer, editable date for past or all-day sets.
+                </p>
+              </div>
+              <div className="w-9 h-9 rounded-xl bg-cadence-500/15 border border-cadence-500/30 flex items-center justify-center text-cadence-400 shrink-0">
+                <CalendarPlus className="w-4 h-4" />
               </div>
             </div>
           </button>
@@ -264,7 +321,7 @@ export function TodayView({
                 </p>
                 {renderPresetPreview(preset)}
               </div>
-              <div className="flex items-center justify-end text-amberfit-400 text-xs font-semibold">
+              <div className="flex items-center justify-end text-cadence-400 text-xs font-semibold">
                 <span>Start</span>
                 <ArrowRight className="w-3.5 h-3.5 ml-1" />
               </div>
@@ -304,7 +361,7 @@ export function TodayView({
             </div>
             <div>
               <p className="text-[11px] text-slate-400">Consistency</p>
-              <p className="font-mono text-sm font-bold text-amberfit-400 tabular-nums mt-0.5">
+              <p className="font-mono text-sm font-bold text-cadence-400 tabular-nums mt-0.5">
                 {activity.streakWeeksOrDays} streak
               </p>
               <p className="text-[11px] text-slate-400">
@@ -314,7 +371,8 @@ export function TodayView({
           </div>
         ) : (
           <p className="text-sm text-slate-400">
-            No completed sessions yet. Tap <strong className="text-white">Start Day A</strong> above to log your first workout.
+            No completed sessions yet. Tap{' '}
+            <strong className="text-white">Start Day A</strong> above to begin.
           </p>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pencil, Plus, Search } from 'lucide-react';
+import { filterExercisesByQuery } from '../../db/seed';
 import type { EquipmentCategory, Exercise } from '../../types/workout';
 import { Button } from '../../components/ui/Button';
 import { ExerciseFormModal } from './ExerciseFormModal';
@@ -22,6 +23,9 @@ const LOAD_MODE_LABELS: Record<Exercise['loadMode'], string> = {
   bilateral_single: 'Single',
   bilateral_pair: 'Pair ×2',
   unilateral: 'L / R',
+  plates_plus_base: 'Plates + Base',
+  assisted_bw: 'Assisted BW',
+  weighted_bw: 'Weighted BW',
 };
 
 interface LibraryViewProps {
@@ -36,27 +40,21 @@ export function LibraryView({ exercises, onToast }: LibraryViewProps) {
   const [editing, setEditing] = useState<Exercise | null>(null);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return exercises
-      .filter((ex) => {
-        if (ex.isArchived) return false;
-        if (category !== 'all' && ex.category !== category) return false;
-        if (!q) return true;
-        return (
-          ex.name.toLowerCase().includes(q) ||
-          ex.category.toLowerCase().includes(q) ||
-          ex.muscleGroups.some((m) => m.toLowerCase().includes(q)) ||
-          (ex.setupHint?.toLowerCase().includes(q) ?? false)
-        );
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const byCat = exercises.filter((ex) => {
+      if (ex.isArchived) return false;
+      if (category !== 'all' && ex.category !== category) return false;
+      return true;
+    });
+    return filterExercisesByQuery(byCat, query).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
   }, [exercises, category, query]);
 
   return (
     <section id="gear-library-view" className="space-y-4">
       <header className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-amberfit-400">
+          <p className="text-xs font-bold uppercase tracking-widest text-cadence-400">
             Exercise &amp; Gear Catalog
           </p>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">
@@ -85,7 +83,7 @@ export function LibraryView({ exercises, onToast }: LibraryViewProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search exercises, machines, or muscles..."
-          className="w-full min-h-[46px] pl-10 pr-4 rounded-2xl bg-obsidian-900 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amberfit-500/60"
+          className="w-full min-h-[46px] pl-10 pr-4 rounded-2xl bg-obsidian-900 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-cadence-500/60"
         />
       </div>
 
@@ -99,7 +97,7 @@ export function LibraryView({ exercises, onToast }: LibraryViewProps) {
               onClick={() => setCategory(pill.id)}
               className={`min-h-[40px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                 active
-                  ? 'bg-amberfit-500 text-obsidian-950'
+                  ? 'bg-cadence-500 text-obsidian-950'
                   : 'bg-obsidian-900 text-slate-300 border border-white/10 hover:bg-obsidian-800'
               }`}
             >
@@ -136,7 +134,7 @@ export function LibraryView({ exercises, onToast }: LibraryViewProps) {
                       {ex.category}
                     </span>
                     {!ex.isCardio && (
-                      <span className="px-2 py-0.5 rounded-md bg-amberfit-500/15 text-[11px] font-bold text-amberfit-400">
+                      <span className="px-2 py-0.5 rounded-md bg-cadence-500/15 text-[11px] font-bold text-cadence-400">
                         {LOAD_MODE_LABELS[ex.loadMode]}
                       </span>
                     )}

@@ -1,6 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowRight, Play, WifiOff } from 'lucide-react';
+import {
+  ArrowRight,
+  Download,
+  Play,
+  ShieldAlert,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import type { NavTab, WorkoutSession } from '../../types/workout';
+import {
+  isIosSafariTab,
+  requestPersistentStorage,
+} from '../../utils/pwaGuard';
 import { BottomNav } from './BottomNav';
 
 interface AppShellProps {
@@ -9,6 +20,10 @@ interface AppShellProps {
   activeSession?: WorkoutSession;
   isViewingActiveRunner: boolean;
   onResumeActiveSession: () => void;
+  workoutsSinceBackup?: number;
+  dismissedInstallBanner?: boolean;
+  onDismissInstallBanner?: () => void;
+  onQuickBackup?: () => void;
   children: ReactNode;
 }
 
@@ -18,12 +33,26 @@ export function AppShell({
   activeSession,
   isViewingActiveRunner,
   onResumeActiveSession,
+  workoutsSinceBackup = 0,
+  dismissedInstallBanner = false,
+  onDismissInstallBanner,
+  onQuickBackup,
   children,
 }: AppShellProps) {
   const [isOffline, setIsOffline] = useState(
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [showSafariInstall, setShowSafariInstall] = useState(false);
+
+  useEffect(() => {
+    requestPersistentStorage();
+    if (isIosSafariTab() && !dismissedInstallBanner) {
+      setShowSafariInstall(true);
+    } else {
+      setShowSafariInstall(false);
+    }
+  }, [dismissedInstallBanner]);
 
   useEffect(() => {
     const handleOnline = () => setIsOffline(false);
@@ -54,10 +83,62 @@ export function AppShell({
       {isOffline && (
         <div
           id="offline-status-banner"
-          className="bg-obsidian-800 border-b border-white/10 px-4 py-2 pt-safe text-xs font-semibold text-amberfit-400 flex items-center justify-center gap-2"
+          className="bg-obsidian-800 border-b border-white/10 px-4 py-2 pt-safe text-xs font-semibold text-cadence-400 flex items-center justify-center gap-2"
         >
           <WifiOff className="w-3.5 h-3.5 shrink-0" />
           <span>Offline Mode — All workouts saved locally to device</span>
+        </div>
+      )}
+
+      {showSafariInstall && !isViewingActiveRunner && (
+        <div
+          id="safari-install-banner"
+          className="bg-obsidian-900 border-b border-cadence-500/25 px-4 py-2.5 pt-safe"
+        >
+          <div className="max-w-xl mx-auto flex items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5 text-xs text-slate-200 leading-relaxed">
+              <ShieldAlert className="w-4 h-4 text-cadence-400 shrink-0 mt-0.5" />
+              <span>
+                <strong className="text-white">Add to Home Screen</strong> before
+                logging: Safari clears regular tab storage after 7 days of
+                inactivity.
+              </span>
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss install reminder"
+              onClick={() => {
+                setShowSafariInstall(false);
+                onDismissInstallBanner?.();
+              }}
+              className="min-h-[36px] min-w-[36px] -mr-2 -mt-1 flex items-center justify-center rounded-lg text-slate-400 hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isViewingActiveRunner && workoutsSinceBackup >= 7 && onQuickBackup && (
+        <div
+          id="backup-reminder-banner"
+          className="px-4 pt-3 max-w-xl mx-auto w-full"
+        >
+          <button
+            type="button"
+            onClick={onQuickBackup}
+            className="w-full min-h-[46px] px-3.5 py-2 rounded-2xl bg-cadence-500/12 border border-cadence-500/35 flex items-center justify-between gap-3 text-left hover:bg-cadence-500/18 transition-colors"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Download className="w-4 h-4 text-cadence-400 shrink-0" />
+              <span className="text-xs font-semibold text-slate-100 truncate">
+                {workoutsSinceBackup} workouts since last backup — tap to save JSON
+              </span>
+            </div>
+            <span className="text-xs font-bold text-cadence-400 shrink-0">
+              Backup
+            </span>
+          </button>
         </div>
       )}
 
@@ -91,9 +172,9 @@ export function AppShell({
       )}
 
       <main
-        className={`flex-1 w-full max-w-xl mx-auto px-4 pt-4 ${
-          isViewingActiveRunner ? 'pb-36' : 'pb-28'
-        }`}
+        className={`flex-1 w-full max-w-xl mx-auto px-4 ${
+          isOffline || showSafariInstall ? 'pt-3' : 'pt-4 pt-safe'
+        } ${isViewingActiveRunner ? 'pb-36' : 'pb-28'}`}
       >
         {children}
       </main>

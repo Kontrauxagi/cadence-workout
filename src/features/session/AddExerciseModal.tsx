@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { db } from '../../db/database';
+import { filterExercisesByQuery } from '../../db/seed';
 import type {
   EquipmentCategory,
   Exercise,
@@ -70,28 +71,19 @@ export function AddExerciseModal({
   const [newCuesText, setNewCuesText] = useState('');
 
   const filteredExercises = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return exercises
-      .filter((ex) => {
-        if (ex.isArchived) return false;
-        if (filter === 'gym' && !GYM_CATEGORIES.includes(ex.category)) {
-          return false;
-        }
-        if (
-          filter !== 'all' &&
-          filter !== 'gym' &&
-          ex.category !== filter
-        ) {
-          return false;
-        }
-        if (!q) return true;
-        return (
-          ex.name.toLowerCase().includes(q) ||
-          ex.category.toLowerCase().includes(q) ||
-          ex.muscleGroups.some((m) => m.toLowerCase().includes(q))
-        );
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const byCategory = exercises.filter((ex) => {
+      if (ex.isArchived) return false;
+      if (filter === 'gym' && !GYM_CATEGORIES.includes(ex.category)) {
+        return false;
+      }
+      if (filter !== 'all' && filter !== 'gym' && ex.category !== filter) {
+        return false;
+      }
+      return true;
+    });
+    return filterExercisesByQuery(byCategory, query).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
   }, [exercises, filter, query]);
 
   const handleClose = () => {
@@ -160,7 +152,7 @@ export function AddExerciseModal({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="e.g., Pec Deck Fly Machine"
-              className="w-full min-h-[44px] px-3.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+              className="w-full min-h-[44px] px-3.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
             />
           </div>
 
@@ -178,7 +170,7 @@ export function AddExerciseModal({
                 onChange={(e) =>
                   setNewCategory(e.target.value as EquipmentCategory)
                 }
-                className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
               >
                 <option value="machine">Machine</option>
                 <option value="cable">Cable</option>
@@ -205,7 +197,7 @@ export function AddExerciseModal({
                 onChange={(e) =>
                   setNewLoadMode(e.target.value as LoadTrackingMode)
                 }
-                className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60 disabled:opacity-50"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60 disabled:opacity-50"
               >
                 <option value="bilateral_single">Single / Machine</option>
                 <option value="bilateral_pair">Dumbbell Pair (×2)</option>
@@ -228,7 +220,7 @@ export function AddExerciseModal({
                 value={newMuscles}
                 onChange={(e) => setNewMuscles(e.target.value)}
                 placeholder="Chest, Triceps"
-                className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
               />
             </div>
 
@@ -247,7 +239,7 @@ export function AddExerciseModal({
                 max={600}
                 value={newRestSec}
                 onChange={(e) => setNewRestSec(Number(e.target.value) || 0)}
-                className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white font-mono tabular-nums focus:outline-none focus:border-amberfit-500/60"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white font-mono tabular-nums focus:outline-none focus:border-cadence-500/60"
               />
             </div>
           </div>
@@ -265,7 +257,7 @@ export function AddExerciseModal({
               value={newSetupHint}
               onChange={(e) => setNewSetupHint(e.target.value)}
               placeholder="e.g., Seat 4, Pin 6"
-              className="w-full min-h-[44px] px-3.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+              className="w-full min-h-[44px] px-3.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
             />
           </div>
 
@@ -282,7 +274,7 @@ export function AddExerciseModal({
               value={newCuesText}
               onChange={(e) => setNewCuesText(e.target.value)}
               placeholder="Control the eccentric&#10;Pause 1s at peak contraction"
-              className="w-full p-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+              className="w-full p-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
             />
           </div>
 
@@ -310,7 +302,7 @@ export function AddExerciseModal({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search machine, cable, dumbbell, or cardio..."
-              className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amberfit-500/60"
+              className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-cadence-500/60"
             />
           </div>
 
@@ -324,7 +316,7 @@ export function AddExerciseModal({
                   onClick={() => setFilter(pill.id)}
                   className={`min-h-[38px] px-3 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-amberfit-500 text-obsidian-950'
+                      ? 'bg-cadence-500 text-obsidian-950'
                       : 'bg-obsidian-900 text-slate-300 border border-white/10 hover:bg-obsidian-800'
                   }`}
                 >
@@ -341,7 +333,7 @@ export function AddExerciseModal({
               setNewName(query.trim());
               setCreatingNew(true);
             }}
-            className="w-full min-h-[48px] px-3.5 rounded-2xl bg-amberfit-500/10 border border-amberfit-500/35 text-amberfit-400 font-semibold text-sm flex items-center justify-center gap-2 hover:bg-amberfit-500/15 transition-colors"
+            className="w-full min-h-[48px] px-3.5 rounded-2xl bg-cadence-500/10 border border-cadence-500/35 text-cadence-400 font-semibold text-sm flex items-center justify-center gap-2 hover:bg-cadence-500/15 transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span>
@@ -378,7 +370,7 @@ export function AddExerciseModal({
                       {ex.loadMode === 'bilateral_pair' && ' • Pair'}
                     </p>
                   </div>
-                  <div className="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center text-amberfit-400 shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center text-cadence-400 shrink-0">
                     <Plus className="w-4 h-4" />
                   </div>
                 </button>

@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ChevronLeft,
-  Clock,
-  Flag,
-  Plus,
-  Trash2,
-} from 'lucide-react';
-import { db } from '../../db/database';
+import { ChevronLeft, Clock, Flag, Plus, Sun, Trash2 } from 'lucide-react';
+import { appendHomeDumbbellWeight, db, updateAppSetting } from '../../db/database';
 import type {
   AppSettingsSnapshot,
+  EquipmentProfile,
   Exercise,
   SessionExerciseBlock,
   SetLog,
   WeightUnit,
+  WorkoutPreset,
   WorkoutSession,
 } from '../../types/workout';
+import { generateId, getSetTag } from '../../utils/calculations';
+import {
+  buildUpdatedPresetFromSession,
+  getDoubleProgressionSuggestion,
+} from '../../utils/analytics';
+import { triggerSetCompleteHaptic } from '../../utils/haptics';
+import { useWakeLock } from '../../utils/pwaGuard';
 import {
   addExerciseToSession,
   swapExerciseInSession,
@@ -22,14 +25,17 @@ import {
 import { ExerciseBlockCard } from './ExerciseBlockCard';
 import { SwapExerciseModal } from './SwapExerciseModal';
 import { AddExerciseModal } from './AddExerciseModal';
+import { PlateCalculatorModal } from './PlateCalculatorModal';
 import { FinishWorkoutModal } from './FinishWorkoutModal';
 import { RestTimerBar, type ActiveRestTimer } from './RestTimerBar';
 import { Button } from '../../components/ui/Button';
 
 interface ActiveSessionViewProps {
   session: WorkoutSession;
+  presets: WorkoutPreset[];
   allSessions: WorkoutSession[];
   exercises: Exercise[];
+  equipmentProfiles: EquipmentProfile[];
   settings: AppSettingsSnapshot;
   autoOpenAddGymPicker?: boolean;
   onConsumeAutoOpenPicker?: () => void;
@@ -40,8 +46,10 @@ interface ActiveSessionViewProps {
 
 export function ActiveSessionView({
   session,
+  presets,
   allSessions,
   exercises,
+  equipmentProfiles,
   settings,
   autoOpenAddGymPicker = false,
   onConsumeAutoOpenPicker,
@@ -50,15 +58,43 @@ export function ActiveSessionView({
   onToast,
 }: ActiveSessionViewProps) {
   const [swapBlockId, setSwapBlockId] = useState<string | null>(null);
+  const [plateCalcTarget, setPlateCalcTarget] = useState<{
+    blockId: string;
+    setId: string;
+  } | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [addModalFilter, setAddModalFilter] = useState<'all' | 'gym'>('all');
   const [finishModalOpen, setFinishModalOpen] = useState(false);
   const [restTimer, setRestTimer] = useState<ActiveRestTimer | null>(null);
   const [elapsedMin, setElapsedMin] = useState(0);
 
+  const isQuickLog = session.mode === 'quick_log';
+  useWakeLock(settings.keepScreenAwake && !isQuickLog);
+
   const exerciseMap = useMemo(
     () => new Map(exercises.map((e) => [e.id, e])),
     [exercises]
+  );
+
+  const completedSessions = useMemo(
+    () => allSessions.filter((s) => s.status === 'completed'),
+    [allSessions]
+  );
+
+  const activeProfile = useMemo(
+    () =>
+      equipmentProfiles.find(
+        (p) => p.id === (session.equipmentProfileId ?? settings.activeProfileId)
+      ) ?? equipmentProfiles[0],
+    [equipmentProfiles, session.equipmentProfileId, settings.activeProfileId]
+  );
+
+  const currentPreset = useMemo(
+    () =>
+      session.presetId
+        ? presets.find((p) => p.id === session.presetId)
+        : undefined,
+    [presets, session.presetId]
   );
 
   useEffect(() => {
@@ -84,6 +120,28 @@ export function ActiveSessionView({
     [session.blocks]
   );
 
+  // Map superset labels like A1 / A2
+  const supersetBadgeMap = useMemo(() => {
+    const labels = new Map<string, string>();
+    const groupCounts = new Map<string, number>();
+    const groupLetters = new Map<string, string>();
+    let letterIdx = 0;
+
+    for (const block of sortedBlocks) {
+      if (!block.supersetGroupId) continue;
+      let letter = groupLetters.get(block.supersetGroupId);
+      if (!letter) {
+        letter = String.fromCharCode(65 + (letterIdx % 26));
+        letterIdx += 1;
+        groupLetters.set(block.supersetGroupId, letter);
+      }
+      const nextCount = (groupCounts.get(block.supersetGroupId) ?? 0) + 1;
+      groupCounts.set(block.supersetGroupId, nextCount);
+      labels.set(block.id, `${letter}${nextCount}`);
+    }
+    return labels;
+  }, [sortedBlocks]);
+
   const persistSession = async (next: WorkoutSession) => {
     await db.sessions.put(next);
   };
@@ -101,12 +159,28 @@ export function ActiveSessionView({
     );
     await persistSession({ ...session, sets: updatedSets });
 
-    if (triggerRest) {
+    if (patch.completed) {
+      triggerSetCompleteHaptic('cadence-ios-taptic-label');
+    }
+
+    if (triggerRest && !isQuickLog) {
       const block = session.blocks.find(
         (b) => b.id === targetSet.sessionExerciseId
       );
       const ex = exerciseMap.get(targetSet.exerciseId);
-      const restSec = block?.restSec ?? ex?.defaultRestSec ?? 75;
+      const tag = getSetTag({ ...targetSet, ...patch });
+
+      // Defer rest timer if this block is A1 of an A1/A2 superset
+      const ssBadge = block ? supersetBadgeMap.get(block.id) : undefined;
+      if (ssBadge && ssBadge.endsWith('1')) {
+        onToast('Superset paired — move straight to next exercise!');
+        return;
+      }
+
+      const restSec =
+        tag === 'warmup'
+          ? ex?.warmupRestSec ?? 45
+          : block?.restSec ?? ex?.defaultRestSec ?? 75;
       if (restSec > 0) {
         setRestTimer({
           endTimeMs: Date.now() + restSec * 1000,
@@ -117,10 +191,12 @@ export function ActiveSessionView({
     }
   };
 
-  const handleAddSet = async (newSets: SetLog[]) => {
+  const handleAddSet = async (newSets: SetLog[], prepend = false) => {
     await persistSession({
       ...session,
-      sets: [...session.sets, ...newSets],
+      sets: prepend
+        ? [...newSets, ...session.sets]
+        : [...session.sets, ...newSets],
     });
   };
 
@@ -169,22 +245,80 @@ export function ActiveSessionView({
     });
   };
 
+  const handleToggleSupersetWithNext = async (index: number) => {
+    const cur = sortedBlocks[index];
+    const next = sortedBlocks[index + 1];
+    if (!cur) return;
+
+    if (cur.supersetGroupId) {
+      const gid = cur.supersetGroupId;
+      await persistSession({
+        ...session,
+        blocks: session.blocks.map((b) =>
+          b.supersetGroupId === gid ? { ...b, supersetGroupId: undefined } : b
+        ),
+      });
+      onToast('Superset unlinked');
+      return;
+    }
+
+    if (!next) return;
+    const gid = generateId('ss');
+    await persistSession({
+      ...session,
+      blocks: session.blocks.map((b) =>
+        b.id === cur.id || b.id === next.id
+          ? { ...b, supersetGroupId: gid }
+          : b
+      ),
+    });
+    onToast('Linked as Superset');
+  };
+
   const handleSelectReplacement = async (replacement: Exercise) => {
     if (!swapBlockId) return;
     await swapExerciseInSession(
       session,
       swapBlockId,
       replacement,
-      settings.defaultUnit
+      settings.defaultUnit,
+      settings.userBodyweightLb
     );
     setSwapBlockId(null);
     onToast(`Swapped to ${replacement.name}`);
   };
 
   const handleSelectAddExercise = async (exercise: Exercise) => {
-    await addExerciseToSession(session, exercise, settings.defaultUnit);
+    await addExerciseToSession(
+      session,
+      exercise,
+      settings.defaultUnit,
+      settings.userBodyweightLb
+    );
     setAddModalOpen(false);
     onToast(`Added ${exercise.name}`);
+  };
+
+  const handleApplyPlateCalc = async (
+    platesIronWeight: number,
+    baseWeight: number
+  ) => {
+    if (!plateCalcTarget) return;
+    const { blockId } = plateCalcTarget;
+    const updatedBlocks = session.blocks.map((b) =>
+      b.id === blockId ? { ...b, baseWeightLb: baseWeight } : b
+    );
+    const updatedSets = session.sets.map((s) =>
+      s.sessionExerciseId === blockId && !s.completed
+        ? { ...s, weight: platesIronWeight, baseWeightSnapshot: baseWeight }
+        : s
+    );
+    await persistSession({
+      ...session,
+      blocks: updatedBlocks,
+      sets: updatedSets,
+    });
+    onToast(`Applied ${platesIronWeight} plates + ${baseWeight} base`);
   };
 
   const handleDiscardSession = async () => {
@@ -194,7 +328,7 @@ export function ActiveSessionView({
     onFinished();
   };
 
-  const handleConfirmFinish = async (notes: string) => {
+  const handleConfirmFinish = async (notes: string, shouldUpdatePreset: boolean) => {
     const completedSession: WorkoutSession = {
       ...session,
       sessionNotes: notes.trim() || undefined,
@@ -202,9 +336,28 @@ export function ActiveSessionView({
       completedAt: new Date().toISOString(),
     };
     await db.sessions.put(completedSession);
+
+    if (shouldUpdatePreset && currentPreset) {
+      const updatedPreset = buildUpdatedPresetFromSession(
+        completedSession,
+        currentPreset,
+        exerciseMap
+      );
+      await db.presets.put(updatedPreset);
+    }
+
+    await updateAppSetting(
+      'workoutsSinceBackup',
+      (settings.workoutsSinceBackup ?? 0) + 1
+    );
+
     setRestTimer(null);
     setFinishModalOpen(false);
-    onToast('Workout saved to History');
+    onToast(
+      shouldUpdatePreset && currentPreset
+        ? 'Workout saved & preset updated'
+        : 'Workout saved to History'
+    );
     onFinished();
   };
 
@@ -215,10 +368,29 @@ export function ActiveSessionView({
     ? exerciseMap.get(swapBlock.exerciseId) ?? null
     : null;
 
+  const plateBlock = plateCalcTarget
+    ? session.blocks.find((b) => b.id === plateCalcTarget.blockId)
+    : null;
+  const plateEx = plateBlock ? exerciseMap.get(plateBlock.exerciseId) : null;
+  const plateInitialBase =
+    plateBlock?.baseWeightLb ?? plateEx?.defaultBaseWeightLb ?? 45;
+  const plateInitialSetWeight = plateBlock
+    ? session.sets.find((s) => s.sessionExerciseId === plateBlock.id)?.weight ?? 0
+    : 0;
+
   return (
     <section id="active-workout-runner" className="space-y-4">
+      {/* Hidden native iOS 17.4+/18+ Taptic switch input */}
+      <label
+        id="cadence-ios-taptic-label"
+        className="sr-only"
+        aria-hidden="true"
+      >
+        <input type="checkbox" {...({ switch: '' } as Record<string, string>)} />
+      </label>
+
       {/* Sticky Runner Header */}
-      <header className="sticky top-0 z-20 -mx-4 px-4 py-3 bg-obsidian-950/95 backdrop-blur-md border-b border-white/10">
+      <header className="sticky top-0 z-20 -mx-4 px-4 py-3 pt-safe bg-obsidian-950/95 backdrop-blur-md border-b border-white/10">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -226,7 +398,7 @@ export function ActiveSessionView({
               type="button"
               onClick={onMinimize}
               aria-label="Back to Today"
-              className="min-h-[44px] min-w-[44px] -ml-1.5 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+              className="min-h-[44px] min-w-[44px] -ml-1.5 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -235,34 +407,66 @@ export function ActiveSessionView({
                 {session.title}
               </h1>
               <div className="flex items-center gap-2 text-xs text-slate-400">
-                <span className="capitalize">{session.location}</span>
-                <span>•</span>
-                <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                  <Clock className="w-3 h-3" />
-                  {elapsedMin}m
-                </span>
+                {isQuickLog ? (
+                  <input
+                    id="quick-log-date-input"
+                    type="date"
+                    value={session.dateISO}
+                    onChange={(e) =>
+                      persistSession({ ...session, dateISO: e.target.value })
+                    }
+                    className="bg-obsidian-900 border border-white/10 rounded-lg px-2 py-0.5 text-[11px] font-mono text-cadence-300"
+                  />
+                ) : (
+                  <>
+                    <span className="capitalize">{session.location}</span>
+                    <span>•</span>
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                      <Clock className="w-3 h-3" />
+                      {elapsedMin}m
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
 
-          <Button
-            id="open-finish-workout-btn"
-            variant="success"
-            size="sm"
-            onClick={() => setFinishModalOpen(true)}
-          >
-            <Flag className="w-4 h-4" />
-            <span>Finish</span>
-          </Button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {!isQuickLog && (
+              <button
+                type="button"
+                aria-label="Toggle Keep Screen Awake"
+                onClick={() => {
+                  const next = !settings.keepScreenAwake;
+                  updateAppSetting('keepScreenAwake', next);
+                  onToast(next ? 'Screen wake lock ON' : 'Screen wake lock OFF');
+                }}
+                className={`min-h-[42px] min-w-[42px] rounded-xl border flex items-center justify-center ${
+                  settings.keepScreenAwake
+                    ? 'bg-cadence-500/20 border-cadence-500/40 text-cadence-300'
+                    : 'bg-obsidian-900 border-white/10 text-slate-400'
+                }`}
+              >
+                <Sun className="w-4 h-4" />
+              </button>
+            )}
+            <Button
+              id="open-finish-workout-btn"
+              variant="primary"
+              size="sm"
+              onClick={() => setFinishModalOpen(true)}
+            >
+              <Flag className="w-4 h-4" />
+              <span>Finish</span>
+            </Button>
+          </div>
         </div>
       </header>
 
       {/* Exercise Blocks */}
       {sortedBlocks.length === 0 ? (
         <div className="surface-card rounded-3xl p-6 text-center space-y-3">
-          <p className="text-base font-bold text-white">
-            No exercises added yet
-          </p>
+          <p className="text-base font-bold text-white">No exercises added yet</p>
           <p className="text-sm text-slate-400">
             Tap below to add gym machines, cables, benches, dumbbells, or cardio.
           </p>
@@ -279,7 +483,7 @@ export function ActiveSessionView({
         </div>
       ) : (
         <div className="space-y-4">
-          {sortedBlocks.map((block) => {
+          {sortedBlocks.map((block, index) => {
             const exercise = exerciseMap.get(block.exerciseId);
             if (!exercise) return null;
             const blockSets = session.sets.filter(
@@ -288,6 +492,13 @@ export function ActiveSessionView({
             const swappedFrom = block.swappedFromExerciseId
               ? exerciseMap.get(block.swappedFromExerciseId)
               : undefined;
+            const progression = getDoubleProgressionSuggestion({
+              exerciseId: exercise.id,
+              targetRepRange: block.targetRepRange,
+              completedSessions,
+              discreteWeights: activeProfile?.discreteDumbbellWeightsLb,
+              presetId: session.presetId,
+            });
 
             return (
               <ExerciseBlockCard
@@ -296,13 +507,30 @@ export function ActiveSessionView({
                 exercise={exercise}
                 swappedFromExercise={swappedFrom}
                 sets={blockSets}
+                activeProfile={activeProfile}
+                userBodyweightLb={
+                  session.userBodyweightSnapshotLb ?? settings.userBodyweightLb
+                }
+                progressionSuggestion={progression}
+                supersetBadge={supersetBadgeMap.get(block.id)}
+                canLinkSuperset={index < sortedBlocks.length - 1}
+                onToggleLinkSuperset={() => handleToggleSupersetWithNext(index)}
                 onUpdateSet={handleUpdateSet}
                 onAddSet={handleAddSet}
                 onDeleteSet={handleDeleteSet}
                 onUpdateBlock={handleUpdateBlock}
                 onToggleUnit={handleToggleUnit}
                 onOpenSwap={(bId) => setSwapBlockId(bId)}
+                onOpenPlateCalc={(bId, sId) =>
+                  setPlateCalcTarget({ blockId: bId, setId: sId })
+                }
                 onRemoveBlock={handleRemoveBlock}
+                onManualWeightCommit={(val) => {
+                  if (activeProfile?.location === 'home') {
+                    appendHomeDumbbellWeight(activeProfile.id, val);
+                  }
+                }}
+                onToast={onToast}
               />
             );
           })}
@@ -355,12 +583,27 @@ export function ActiveSessionView({
         onSelectExercise={handleSelectAddExercise}
       />
 
+      <PlateCalculatorModal
+        open={Boolean(plateCalcTarget)}
+        onClose={() => setPlateCalcTarget(null)}
+        initialBaseWeight={plateInitialBase}
+        initialTargetTotal={plateInitialBase + plateInitialSetWeight}
+        availableBarWeights={activeProfile?.availableBarTareWeightsLb}
+        availablePlates={activeProfile?.availablePlatesLb}
+        unit={settings.defaultUnit}
+        onApply={handleApplyPlateCalc}
+      />
+
       <FinishWorkoutModal
         open={finishModalOpen}
         session={session}
+        preset={currentPreset}
         allSessions={allSessions}
         exerciseMap={exerciseMap}
         preferredUnit={settings.defaultUnit}
+        userBodyweightLb={
+          session.userBodyweightSnapshotLb ?? settings.userBodyweightLb
+        }
         onClose={() => setFinishModalOpen(false)}
         onConfirmFinish={handleConfirmFinish}
         onCopySuccess={(msg) => onToast(msg)}

@@ -1,14 +1,16 @@
 import { useRef, useState } from 'react';
 import {
   Bell,
+  Building2,
   Download,
   HardDrive,
   Scale,
   Upload,
+  User,
   Vibrate,
 } from 'lucide-react';
 import { setDefaultUnit, updateAppSetting } from '../../db/database';
-import type { AppSettingsSnapshot } from '../../types/workout';
+import type { AppSettingsSnapshot, EquipmentProfile } from '../../types/workout';
 import {
   exportFullBackupJSON,
   importFullBackupJSON,
@@ -16,16 +18,28 @@ import {
   triggerFileDownload,
 } from '../../utils/exporters';
 import { Button } from '../../components/ui/Button';
+import { EquipmentProfilesModal } from './EquipmentProfilesModal';
 
 interface SettingsViewProps {
   settings: AppSettingsSnapshot;
+  equipmentProfiles: EquipmentProfile[];
   counts: { exercises: number; presets: number; sessions: number };
   onToast: (message: string, tone?: 'success' | 'error') => void;
 }
 
-export function SettingsView({ settings, counts, onToast }: SettingsViewProps) {
+export function SettingsView({
+  settings,
+  equipmentProfiles,
+  counts,
+  onToast,
+}: SettingsViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
+  const [profilesOpen, setProfilesOpen] = useState(false);
+
+  const activeProfile = equipmentProfiles.find(
+    (p) => p.id === settings.activeProfileId
+  );
 
   const handleExportJSON = async () => {
     setBusy(true);
@@ -33,7 +47,7 @@ export function SettingsView({ settings, counts, onToast }: SettingsViewProps) {
       const payload = await exportFullBackupJSON();
       triggerFileDownload(
         JSON.stringify(payload, null, 2),
-        makeExportFilename('ironlog-backup', 'json'),
+        makeExportFilename('cadence-backup', 'json'),
         'application/json'
       );
       onToast('Full JSON backup downloaded');
@@ -69,7 +83,7 @@ export function SettingsView({ settings, counts, onToast }: SettingsViewProps) {
   return (
     <section id="settings-view" className="space-y-4">
       <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-amberfit-400">
+        <p className="text-xs font-bold uppercase tracking-widest text-cadence-400">
           Preferences &amp; Backup
         </p>
         <h1 className="text-2xl font-extrabold tracking-tight text-white">
@@ -80,7 +94,7 @@ export function SettingsView({ settings, counts, onToast }: SettingsViewProps) {
       {/* Weight Unit */}
       <div className="surface-card rounded-3xl p-4 space-y-3">
         <div className="flex items-center gap-2.5">
-          <Scale className="w-4 h-4 text-amberfit-400" />
+          <Scale className="w-4 h-4 text-cadence-400" />
           <h2 className="text-sm font-bold text-white">Default Weight Unit</h2>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -97,7 +111,7 @@ export function SettingsView({ settings, counts, onToast }: SettingsViewProps) {
                 }}
                 className={`min-h-[46px] rounded-2xl font-mono text-sm font-bold uppercase transition-colors ${
                   active
-                    ? 'bg-amberfit-500 text-obsidian-950'
+                    ? 'bg-cadence-500 text-obsidian-950'
                     : 'bg-obsidian-900 border border-white/10 text-slate-300 hover:bg-obsidian-800'
                 }`}
               >
@@ -106,6 +120,55 @@ export function SettingsView({ settings, counts, onToast }: SettingsViewProps) {
             );
           })}
         </div>
+      </div>
+
+      {/* Bodyweight & Equipment Profiles */}
+      <div className="surface-card rounded-3xl p-4 space-y-3">
+        <h2 className="text-sm font-bold text-white">
+          Bodyweight &amp; Equipment Profiles
+        </h2>
+
+        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-obsidian-900 border border-white/10">
+          <span className="flex items-center gap-2.5 text-sm font-semibold text-slate-200">
+            <User className="w-4 h-4 text-cadence-400" />
+            Bodyweight (lb)
+          </span>
+          <input
+            id="setting-bodyweight-lb"
+            type="number"
+            inputMode="decimal"
+            min={50}
+            max={600}
+            value={settings.userBodyweightLb}
+            onChange={(e) => {
+              const val = Number(e.target.value);
+              if (!Number.isNaN(val) && val > 0) {
+                updateAppSetting('userBodyweightLb', val);
+              }
+            }}
+            className="w-24 min-h-[40px] px-2.5 rounded-xl bg-obsidian-950 border border-white/10 text-right font-mono text-sm font-bold text-white"
+          />
+        </div>
+        <p className="text-[11px] text-slate-400 px-1">
+          Used for <span className="font-mono">assisted_bw</span> (Assisted Dip /
+          Pull-Up inverted PRs) and <span className="font-mono">weighted_bw</span>{' '}
+          effective load calculations.
+        </p>
+
+        <button
+          id="open-equipment-profiles-btn"
+          type="button"
+          onClick={() => setProfilesOpen(true)}
+          className="w-full min-h-[50px] px-3.5 rounded-2xl bg-obsidian-900 border border-white/10 flex items-center justify-between gap-3 hover:border-cadence-500/40"
+        >
+          <span className="flex items-center gap-2.5 text-sm font-semibold text-slate-200">
+            <Building2 className="w-4 h-4 text-cadence-400" />
+            Active Profile
+          </span>
+          <span className="text-xs font-bold text-cadence-400">
+            {activeProfile?.name ?? 'Home Bedroom'} →
+          </span>
+        </button>
       </div>
 
       {/* Rest Timer Alerts */}
@@ -121,7 +184,7 @@ export function SettingsView({ settings, counts, onToast }: SettingsViewProps) {
           className="w-full min-h-[50px] px-3.5 rounded-2xl bg-obsidian-900 border border-white/10 flex items-center justify-between gap-3"
         >
           <span className="flex items-center gap-2.5 text-sm font-semibold text-slate-200">
-            <Bell className="w-4 h-4 text-amberfit-400" />
+            <Bell className="w-4 h-4 text-cadence-400" />
             Completion Chime
           </span>
           <span
@@ -144,7 +207,7 @@ export function SettingsView({ settings, counts, onToast }: SettingsViewProps) {
           className="w-full min-h-[50px] px-3.5 rounded-2xl bg-obsidian-900 border border-white/10 flex items-center justify-between gap-3"
         >
           <span className="flex items-center gap-2.5 text-sm font-semibold text-slate-200">
-            <Vibrate className="w-4 h-4 text-amberfit-400" />
+            <Vibrate className="w-4 h-4 text-cadence-400" />
             Haptic Vibration
           </span>
           <span
@@ -169,7 +232,7 @@ export function SettingsView({ settings, counts, onToast }: SettingsViewProps) {
             </h2>
           </div>
           <span className="text-[11px] font-mono text-emeraldset-400">
-            IndexedDB
+            IndexedDB v2
           </span>
         </div>
 
@@ -201,6 +264,11 @@ export function SettingsView({ settings, counts, onToast }: SettingsViewProps) {
               ? new Date(settings.lastBackupAt).toLocaleString()
               : 'Never'}
           </span>
+          {settings.workoutsSinceBackup > 0 && (
+            <span className="text-cadence-400 ml-1">
+              ({settings.workoutsSinceBackup} since backup)
+            </span>
+          )}
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -233,6 +301,14 @@ export function SettingsView({ settings, counts, onToast }: SettingsViewProps) {
           className="hidden"
         />
       </div>
+
+      <EquipmentProfilesModal
+        open={profilesOpen}
+        profiles={equipmentProfiles}
+        activeProfileId={settings.activeProfileId}
+        onClose={() => setProfilesOpen(false)}
+        onToast={onToast}
+      />
     </section>
   );
 }

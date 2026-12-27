@@ -104,7 +104,7 @@ export function ExerciseFormModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g., Incline Chest Press Machine"
-            className="w-full min-h-[44px] px-3.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+            className="w-full min-h-[44px] px-3.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
           />
         </div>
 
@@ -120,7 +120,7 @@ export function ExerciseFormModal({
               id="ex-form-category"
               value={category}
               onChange={(e) => setCategory(e.target.value as EquipmentCategory)}
-              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
             >
               <option value="machine">Machine</option>
               <option value="cable">Cable</option>
@@ -145,7 +145,7 @@ export function ExerciseFormModal({
               disabled={category === 'cardio'}
               value={loadMode}
               onChange={(e) => setLoadMode(e.target.value as LoadTrackingMode)}
-              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60 disabled:opacity-50"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60 disabled:opacity-50"
             >
               <option value="bilateral_single">Single / Machine (×1)</option>
               <option value="bilateral_pair">Pair of Dumbbells (×2)</option>
@@ -168,7 +168,7 @@ export function ExerciseFormModal({
               value={muscles}
               onChange={(e) => setMuscles(e.target.value)}
               placeholder="Quads, Glutes"
-              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
             />
           </div>
 
@@ -188,7 +188,7 @@ export function ExerciseFormModal({
               disabled={category === 'cardio'}
               value={restSec}
               onChange={(e) => setRestSec(Number(e.target.value) || 0)}
-              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm font-mono tabular-nums text-white focus:outline-none focus:border-amberfit-500/60 disabled:opacity-50"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm font-mono tabular-nums text-white focus:outline-none focus:border-cadence-500/60 disabled:opacity-50"
             />
           </div>
         </div>
@@ -206,7 +206,7 @@ export function ExerciseFormModal({
             value={setupHint}
             onChange={(e) => setSetupHint(e.target.value)}
             placeholder="e.g., Seat 4, Pin 6 / One hand braced on bed"
-            className="w-full min-h-[44px] px-3.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+            className="w-full min-h-[44px] px-3.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
           />
         </div>
 
@@ -223,7 +223,7 @@ export function ExerciseFormModal({
             value={cuesText}
             onChange={(e) => setCuesText(e.target.value)}
             placeholder="Keep elbows tucked&#10;Pause 1s at peak contraction&#10;Slow 3s lowering phase"
-            className="w-full p-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+            className="w-full p-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
           />
         </div>
 

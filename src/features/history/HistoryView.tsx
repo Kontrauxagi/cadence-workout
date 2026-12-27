@@ -6,6 +6,7 @@ import {
   Download,
   FileSpreadsheet,
   Upload,
+  Video,
 } from 'lucide-react';
 import type {
   Exercise,
@@ -26,21 +27,24 @@ import {
   triggerFileDownload,
 } from '../../utils/exporters';
 import { Button } from '../../components/ui/Button';
+import { MuscleVolumeCard } from './MuscleVolumeCard';
 import { SessionDetailModal } from './SessionDetailModal';
 
-type HistoryFilter = 'all' | 'day-a' | 'day-b' | 'gym';
+type HistoryFilter = 'all' | 'day-a' | 'day-b' | 'gym' | 'filmed';
 
 const FILTER_TABS: { id: HistoryFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'day-a', label: 'Day A' },
   { id: 'day-b', label: 'Day B' },
   { id: 'gym', label: 'Gym' },
+  { id: 'filmed', label: 'Filmed' },
 ];
 
 interface HistoryViewProps {
   sessions: WorkoutSession[];
   exercises: Exercise[];
   preferredUnit: WeightUnit;
+  userBodyweightLb?: number;
   onToast: (message: string, tone?: 'success' | 'error') => void;
 }
 
@@ -48,6 +52,7 @@ export function HistoryView({
   sessions,
   exercises,
   preferredUnit,
+  userBodyweightLb = 150,
   onToast,
 }: HistoryViewProps) {
   const [filter, setFilter] = useState<HistoryFilter>('all');
@@ -83,6 +88,7 @@ export function HistoryView({
       if (filter === 'day-a' && s.presetId !== 'preset-day-a') return false;
       if (filter === 'day-b' && s.presetId !== 'preset-day-b') return false;
       if (filter === 'gym' && s.location !== 'gym') return false;
+      if (filter === 'filmed' && !s.sets.some((st) => st.isFilmed)) return false;
       if (fromDate && s.dateISO < fromDate) return false;
       if (toDate && s.dateISO > toDate) return false;
       return true;
@@ -90,12 +96,17 @@ export function HistoryView({
   }, [completedSessions, filter, fromDate, toDate]);
 
   const personalBests = useMemo(() => {
-    const map = computeExercisePersonalBests(completedSessions, exerciseMap);
+    const map = computeExercisePersonalBests(
+      completedSessions,
+      exerciseMap,
+      undefined,
+      userBodyweightLb
+    );
     return Array.from(map.values())
       .filter((pb) => pb.maxWeight > 0)
       .sort((a, b) => b.maxSessionVolume - a.maxSessionVolume)
       .slice(0, 6);
-  }, [completedSessions, exerciseMap]);
+  }, [completedSessions, exerciseMap, userBodyweightLb]);
 
   const selectedSession = useMemo(
     () => completedSessions.find((s) => s.id === selectedSessionId) ?? null,
@@ -129,7 +140,7 @@ export function HistoryView({
     const csv = generateSessionsCSV(filteredSessions, exerciseMap);
     triggerFileDownload(
       csv,
-      makeExportFilename('ironlog-history', 'csv'),
+      makeExportFilename('cadence-history', 'csv'),
       'text/csv;charset=utf-8'
     );
     onToast('Downloaded Google Sheets CSV');
@@ -139,7 +150,7 @@ export function HistoryView({
     const payload = await exportFullBackupJSON();
     triggerFileDownload(
       JSON.stringify(payload, null, 2),
-      makeExportFilename('ironlog-backup', 'json'),
+      makeExportFilename('cadence-backup', 'json'),
       'application/json'
     );
     onToast('Full JSON backup exported');
@@ -168,13 +179,16 @@ export function HistoryView({
   return (
     <section id="history-view" className="space-y-4">
       <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-amberfit-400">
-          Logs, PRs &amp; Portability
+        <p className="text-xs font-bold uppercase tracking-widest text-cadence-400">
+          Logs, Muscle Volume &amp; Exports
         </p>
         <h1 className="text-2xl font-extrabold tracking-tight text-white">
           History
         </h1>
       </header>
+
+      {/* Rolling 7-Day Fractional Muscle Volume */}
+      <MuscleVolumeCard sessions={completedSessions} exerciseMap={exerciseMap} />
 
       {/* Filter Pills */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -186,12 +200,13 @@ export function HistoryView({
               id={`history-filter-${tab.id}`}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`min-h-[40px] px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`min-h-[40px] px-4 rounded-full text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1 transition-colors ${
                 active
-                  ? 'bg-amberfit-500 text-obsidian-950'
+                  ? 'bg-cadence-500 text-obsidian-950'
                   : 'bg-obsidian-900 text-slate-300 border border-white/10 hover:bg-obsidian-800'
               }`}
             >
+              {tab.id === 'filmed' && <Video className="w-3 h-3" />}
               {tab.label}
             </button>
           );
@@ -248,36 +263,40 @@ export function HistoryView({
             id="history-copy-markdown-btn"
             variant="primary"
             size="sm"
+            className="whitespace-nowrap px-2.5 text-xs"
             onClick={handleCopyRollupMarkdown}
           >
-            <Copy className="w-3.5 h-3.5" />
+            <Copy className="w-3.5 h-3.5 shrink-0" />
             <span>Copy Markdown</span>
           </Button>
           <Button
             id="history-download-csv-btn"
             variant="secondary"
             size="sm"
+            className="whitespace-nowrap px-2.5 text-xs"
             onClick={handleDownloadCSV}
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
             <span>Download CSV</span>
           </Button>
           <Button
             id="history-export-json-btn"
             variant="secondary"
             size="sm"
+            className="whitespace-nowrap px-2.5 text-xs"
             onClick={handleExportJSON}
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 shrink-0" />
             <span>Backup JSON</span>
           </Button>
           <Button
             id="history-import-json-btn"
             variant="secondary"
             size="sm"
+            className="whitespace-nowrap px-2.5 text-xs"
             onClick={() => importRef.current?.click()}
           >
-            <Upload className="w-3.5 h-3.5" />
+            <Upload className="w-3.5 h-3.5 shrink-0" />
             <span>Restore JSON</span>
           </Button>
         </div>
@@ -300,7 +319,7 @@ export function HistoryView({
               <button
                 type="button"
                 onClick={() => setMarkdownDrawerText(null)}
-                className="text-[11px] text-amberfit-400 font-semibold"
+                className="text-[11px] text-cadence-400 font-semibold"
               >
                 Hide
               </button>
@@ -319,7 +338,7 @@ export function HistoryView({
       {personalBests.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-400 px-1">
-            <Award className="w-3.5 h-3.5 text-amberfit-400" />
+            <Award className="w-3.5 h-3.5 text-cadence-400" />
             <span>Personal Bests</span>
           </div>
           <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
@@ -328,16 +347,21 @@ export function HistoryView({
               return (
                 <div
                   key={pb.exerciseId}
-                  className="min-w-[160px] p-3 rounded-2xl surface-card shrink-0"
+                  className="min-w-[168px] p-3 rounded-2xl surface-card shrink-0"
                 >
                   <p className="text-xs font-bold text-white truncate">
                     {ex?.name ?? pb.exerciseId}
                   </p>
-                  <p className="font-mono text-sm font-bold text-amberfit-400 mt-1 tabular-nums">
+                  <p className="font-mono text-sm font-bold text-cadence-400 mt-1 tabular-nums">
                     Max {pb.maxWeight} {pb.maxWeightUnit}
                   </p>
+                  {pb.bestE1RM && (
+                    <p className="font-mono text-[11px] text-slate-300 tabular-nums">
+                      e1RM: {Math.round(pb.bestE1RM)} {pb.maxWeightUnit}
+                    </p>
+                  )}
                   <p className="font-mono text-[11px] text-slate-400 tabular-nums">
-                    Best vol: {Math.round(pb.maxSessionVolume).toLocaleString()}{' '}
+                    Vol: {Math.round(pb.maxSessionVolume).toLocaleString()}{' '}
                     {pb.maxWeightUnit}
                   </p>
                 </div>
@@ -351,9 +375,9 @@ export function HistoryView({
       <div className="space-y-3">
         {filteredSessions.length === 0 ? (
           <div className="surface-card rounded-3xl p-6 text-center space-y-1.5">
-            <p className="text-base font-bold text-white">No workouts logged yet</p>
+            <p className="text-base font-bold text-white">No workouts match</p>
             <p className="text-sm text-slate-400">
-              Completed Day A, Day B, and Gym sessions will appear here with volume totals and exports.
+              Completed Day A, Day B, Gym, and Quick-Log sessions will appear here.
             </p>
           </div>
         ) : (
@@ -361,13 +385,16 @@ export function HistoryView({
             const stats = calculateSessionStats(
               session,
               exerciseMap,
-              preferredUnit
+              preferredUnit,
+              userBodyweightLb
             );
             const prs = detectSessionPRs(
               session,
               completedSessions,
-              exerciseMap
+              exerciseMap,
+              userBodyweightLb
             );
+            const filmedCount = session.sets.filter((s) => s.isFilmed).length;
 
             return (
               <button
@@ -380,16 +407,24 @@ export function HistoryView({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs font-bold text-amberfit-400">
+                      <span className="font-mono text-xs font-bold text-cadence-400">
                         {session.dateISO}
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-white/5 text-[10px] font-bold uppercase text-slate-300">
-                        {session.location}
+                        {session.mode === 'quick_log'
+                          ? 'Quick Log'
+                          : session.location}
                       </span>
                       {prs.length > 0 && (
-                        <span className="px-2 py-0.5 rounded-md bg-amberfit-500/15 border border-amberfit-500/30 text-[10px] font-bold text-amberfit-400 inline-flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded-md bg-cadence-500/15 border border-cadence-500/30 text-[10px] font-bold text-cadence-400 inline-flex items-center gap-1">
                           <Award className="w-3 h-3" />
                           {prs.length} PR
+                        </span>
+                      )}
+                      {filmedCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-bold text-slate-200 inline-flex items-center gap-1">
+                          <Video className="w-3 h-3 text-cadence-400" />
+                          {filmedCount}
                         </span>
                       )}
                     </div>

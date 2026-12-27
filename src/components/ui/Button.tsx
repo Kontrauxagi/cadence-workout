@@ -12,7 +12,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-amberfit-500 text-obsidian-950 font-bold hover:bg-amberfit-400 active:scale-[0.98] shadow-sm shadow-amberfit-500/20',
+    'bg-cadence-500 text-obsidian-950 font-bold hover:bg-cadence-400 active:scale-[0.98] shadow-sm shadow-cadence-500/20',
   secondary:
     'bg-obsidian-800 text-slate-100 font-semibold border border-white/10 hover:bg-obsidian-700 active:scale-[0.98]',
   ghost:
@@ -42,7 +42,7 @@ export function Button({
     <button
       disabled={disabled}
       className={[
-        'inline-flex items-center justify-center gap-2 transition-all duration-150 select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-amberfit-400/70 disabled:opacity-45 disabled:pointer-events-none',
+        'inline-flex items-center justify-center gap-2 transition-all duration-150 select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-cadence-400/70 disabled:opacity-45 disabled:pointer-events-none',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         fullWidth ? 'w-full' : '',

@@ -18,12 +18,12 @@ export default defineConfig({
         'icons/apple-touch-icon.png',
       ],
       manifest: {
-        name: 'IronLog — Offline Workout Logger',
-        short_name: 'IronLog',
+        name: 'Cadence — Offline Workout Tracker',
+        short_name: 'Cadence',
         description:
-          'Offline-first mobile workout logger for home dumbbell presets and commercial gym sessions.',
-        theme_color: '#0B0D10',
-        background_color: '#0B0D10',
+          'Offline-first workout tracker for home routines, commercial gym machines, cardio consoles, and progression analytics.',
+        theme_color: '#0A0D0E',
+        background_color: '#0A0D0E',
         display: 'standalone',
         orientation: 'portrait',
         scope: basePath,

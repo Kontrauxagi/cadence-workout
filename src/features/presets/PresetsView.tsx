@@ -51,7 +51,7 @@ export function PresetsView({
     <section id="presets-manager-view" className="space-y-4">
       <header className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-amberfit-400">
+          <p className="text-xs font-bold uppercase tracking-widest text-cadence-400">
             Routines &amp; Templates
           </p>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">
@@ -85,7 +85,7 @@ export function PresetsView({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-amberfit-500/15 border border-amberfit-500/30 font-mono text-xs font-bold text-amberfit-400">
+                    <span className="px-2 py-0.5 rounded-md bg-cadence-500/15 border border-cadence-500/30 font-mono text-xs font-bold text-cadence-400">
                       {preset.code}
                     </span>
                     <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -158,7 +158,7 @@ export function PresetsView({
                 fullWidth
                 onClick={() => onStartPreset(preset)}
               >
-                <Play className="w-3.5 h-3.5 fill-current text-amberfit-400" />
+                <Play className="w-3.5 h-3.5 fill-current text-cadence-400" />
                 <span>Start {preset.name}</span>
               </Button>
             </article>

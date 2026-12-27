@@ -2,6 +2,7 @@ import type {
   Exercise,
   LoadTrackingMode,
   SetLog,
+  SetTypeTag,
   WeightUnit,
   WorkoutPreset,
   WorkoutSession,
@@ -29,23 +30,114 @@ export function getWeekdayShort(dateISO: string): string {
   return d.toLocaleDateString('en-US', { weekday: 'short' });
 }
 
+export function getSetTag(set: Pick<SetLog, 'setTag' | 'isWarmup'>): SetTypeTag {
+  if (set.setTag) return set.setTag;
+  return set.isWarmup ? 'warmup' : 'working';
+}
+
+export function isNonWorkingSetTag(tag: SetTypeTag): boolean {
+  return tag === 'warmup' || tag === 'test';
+}
+
 /**
- * Computes set volume according to LoadTrackingMode:
- * - 'bilateral_single': weight * reps
- * - 'bilateral_pair': (weight * 2) * reps
- * - 'unilateral': weight * reps (each L and R row logged separately)
+ * Resolves the effective LoadTrackingMode for a specific set row,
+ * honoring per-set loadModeOverride (e.g., mid-exercise pair -> single switch).
+ */
+export function resolveSetLoadMode(
+  set: Pick<SetLog, 'loadModeOverride'>,
+  exercise?: Pick<Exercise, 'defaultLoadMode' | 'loadMode'>
+): LoadTrackingMode {
+  return (
+    set.loadModeOverride ??
+    exercise?.defaultLoadMode ??
+    exercise?.loadMode ??
+    'bilateral_single'
+  );
+}
+
+/**
+ * Computes effective resistance load for a set across all 6 LoadTrackingModes:
+ * - 'bilateral_single' | 'unilateral': weight + microAddOnWeight
+ * - 'bilateral_pair': (weight + microAddOnWeight) * 2
+ * - 'plates_plus_base': baseWeightSnapshot + weight + microAddOnWeight
+ * - 'assisted_bw': Math.max(0, (baseWeightSnapshot ?? userBodyweightLb) - weight)
+ * - 'weighted_bw': (baseWeightSnapshot ?? userBodyweightLb) + weight
+ */
+export function calculateEffectiveSetLoad(
+  set: Pick<SetLog, 'weight' | 'microAddOnWeight' | 'baseWeightSnapshot' | 'unit'>,
+  loadMode: LoadTrackingMode,
+  userBodyweightLb = 150
+): number {
+  const w = set.weight ?? 0;
+  const micro = set.microAddOnWeight ?? 0;
+  const bwFallback =
+    set.unit === 'kg' ? roundToTwo(userBodyweightLb / LB_PER_KG) : userBodyweightLb;
+
+  switch (loadMode) {
+    case 'bilateral_pair':
+      return roundToTwo((w + micro) * 2);
+    case 'plates_plus_base':
+      return roundToTwo((set.baseWeightSnapshot ?? 0) + w + micro);
+    case 'assisted_bw':
+      return roundToTwo(Math.max(0, (set.baseWeightSnapshot ?? bwFallback) - w));
+    case 'weighted_bw':
+      return roundToTwo((set.baseWeightSnapshot ?? bwFallback) + w);
+    case 'bilateral_single':
+    case 'unilateral':
+    default:
+      return roundToTwo(w + micro);
+  }
+}
+
+/**
+ * Computes set volume according to LoadTrackingMode and setTag.
+ * Excludes 'warmup' and 'test' sets unless includeWarmup is true.
  */
 export function calculateSetVolume(
-  set: Pick<SetLog, 'weight' | 'reps' | 'isWarmup'>,
+  set: Pick<
+    SetLog,
+    | 'weight'
+    | 'reps'
+    | 'isWarmup'
+    | 'setTag'
+    | 'microAddOnWeight'
+    | 'baseWeightSnapshot'
+    | 'loadModeOverride'
+    | 'unit'
+  >,
   loadMode: LoadTrackingMode,
-  includeWarmup = false
+  includeWarmup = false,
+  userBodyweightLb = 150
 ): number {
-  if (!includeWarmup && set.isWarmup) return 0;
-  const weight = set.weight ?? 0;
+  const tag = getSetTag(set);
+  if (!includeWarmup && isNonWorkingSetTag(tag)) return 0;
   const reps = set.reps ?? 0;
-  if (weight <= 0 || reps <= 0) return 0;
-  const multiplier = loadMode === 'bilateral_pair' ? 2 : 1;
-  return roundToTwo(weight * multiplier * reps);
+  if (reps <= 0) return 0;
+  const effectiveLoad = calculateEffectiveSetLoad(set, loadMode, userBodyweightLb);
+  if (effectiveLoad <= 0) return 0;
+  return roundToTwo(effectiveLoad * reps);
+}
+
+/**
+ * Hybrid RIR-adjusted 1RM estimator:
+ * - Effective reps to failure: r = reps + RIR
+ * - 1 effective rep: actual load
+ * - 2..10 effective reps: Epley = w * (1 + r / 30)
+ * - 11..20 effective reps: Mayhew = 100 * w / (52.2 + 41.9 * exp(-0.055 * r))
+ * - >20 effective reps: returns null (disables unreliable extrapolation)
+ */
+export function estimateOneRepMax(
+  effectiveLoad: number,
+  reps: number,
+  rir = 0
+): number | null {
+  const r = reps + Math.max(0, rir);
+  if (effectiveLoad <= 0 || r <= 0 || r > 20) return null;
+  if (r === 1) return roundToTwo(effectiveLoad);
+  if (r <= 10) {
+    return roundToTwo(effectiveLoad * (1 + r / 30));
+  }
+  return roundToTwo((100 * effectiveLoad) / (52.2 + 41.9 * Math.exp(-0.055 * r)));
 }
 
 export function convertWeight(
@@ -71,36 +163,42 @@ export interface SessionStats {
 
 /**
  * Calculates aggregate completed working sets, total reps, and volume for a session.
+ * Uses per-set loadModeOverride and session userBodyweightSnapshotLb when present.
  */
 export function calculateSessionStats(
   session: WorkoutSession,
   exerciseMap: Map<string, Exercise>,
-  targetUnit: WeightUnit = 'lb'
+  targetUnit: WeightUnit = 'lb',
+  defaultBodyweightLb = 150
 ): SessionStats {
   let completedWorkingSets = 0;
   let totalReps = 0;
   let totalVolume = 0;
   let cardioSeconds = 0;
+  const bw = session.userBodyweightSnapshotLb ?? defaultBodyweightLb;
 
   for (const set of session.sets) {
     if (!set.completed) continue;
     const exercise = exerciseMap.get(set.exerciseId);
-    const loadMode: LoadTrackingMode = exercise?.loadMode ?? 'bilateral_single';
 
-    if (exercise?.isCardio) {
+    if (exercise?.isCardio || exercise?.mechanism === 'cardio_console') {
       completedWorkingSets += 1;
       cardioSeconds += set.durationSec ?? 0;
       continue;
     }
 
-    if (set.isWarmup) continue;
+    const tag = getSetTag(set);
+    if (isNonWorkingSetTag(tag)) continue;
 
-    completedWorkingSets += 1;
+    // Drop & myo mini-sets add tonnage/reps, while working sets count distinctly
+    if (tag !== 'drop' && tag !== 'myo_mini') {
+      completedWorkingSets += 1;
+    }
+
     totalReps += set.reps ?? 0;
-
-    const rawVol = calculateSetVolume(set, loadMode, false);
-    const normalizedVol = convertWeight(rawVol, set.unit, targetUnit);
-    totalVolume += normalizedVol;
+    const loadMode = resolveSetLoadMode(set, exercise);
+    const rawVol = calculateSetVolume(set, loadMode, false, bw);
+    totalVolume += convertWeight(rawVol, set.unit, targetUnit);
   }
 
   return {
@@ -127,7 +225,8 @@ export interface UnilateralBalance {
  */
 export function calculateUnilateralBalance(
   sets: SetLog[],
-  loadMode: LoadTrackingMode = 'unilateral'
+  loadMode: LoadTrackingMode = 'unilateral',
+  userBodyweightLb = 150
 ): UnilateralBalance {
   let leftReps = 0;
   let rightReps = 0;
@@ -135,8 +234,9 @@ export function calculateUnilateralBalance(
   let rightVolume = 0;
 
   for (const s of sets) {
-    if (!s.completed || s.isWarmup) continue;
-    const vol = calculateSetVolume(s, loadMode, false);
+    if (!s.completed) continue;
+    if (isNonWorkingSetTag(getSetTag(s))) continue;
+    const vol = calculateSetVolume(s, loadMode, false, userBodyweightLb);
     const reps = s.reps ?? 0;
     if (s.side === 'L') {
       leftReps += reps;
@@ -191,20 +291,23 @@ export function getNextSuggestedPreset(
 
 export interface ExercisePersonalBest {
   exerciseId: string;
-  maxWeight: number;
+  maxWeight: number;          // Effective load (for assisted_bw, higher = LESS assistance pin)
   maxWeightUnit: WeightUnit;
+  maxRawAssistPin?: number;   // Track lowest assistance pin for assisted_bw display
   maxSetVolume: number;
   maxSessionVolume: number;
+  bestE1RM: number | null;
 }
 
 /**
- * Computes historical bests (max weight, max single-set volume, max session volume)
- * across completed sessions, optionally excluding a specific session ID (for PR comparison).
+ * Computes historical bests using effective resistance load so assisted_bw lifts
+ * properly award PRs when assistance pin weight decreases.
  */
 export function computeExercisePersonalBests(
   sessions: WorkoutSession[],
   exerciseMap: Map<string, Exercise>,
-  excludeSessionId?: string
+  excludeSessionId?: string,
+  defaultBodyweightLb = 150
 ): Map<string, ExercisePersonalBest> {
   const bests = new Map<string, ExercisePersonalBest>();
 
@@ -212,15 +315,22 @@ export function computeExercisePersonalBests(
     if (session.status !== 'completed') continue;
     if (excludeSessionId && session.id === excludeSessionId) continue;
 
+    const bw = session.userBodyweightSnapshotLb ?? defaultBodyweightLb;
     const sessionVolByEx = new Map<string, number>();
 
     for (const set of session.sets) {
-      if (!set.completed || set.isWarmup) continue;
+      if (!set.completed) continue;
+      if (isNonWorkingSetTag(getSetTag(set))) continue;
       const ex = exerciseMap.get(set.exerciseId);
-      if (ex?.isCardio) continue;
-      const loadMode = ex?.loadMode ?? 'bilateral_single';
-      const weight = set.weight ?? 0;
-      const setVol = calculateSetVolume(set, loadMode, false);
+      if (ex?.isCardio || ex?.mechanism === 'cardio_console') continue;
+
+      const loadMode = resolveSetLoadMode(set, ex);
+      const effectiveLoad = calculateEffectiveSetLoad(set, loadMode, bw);
+      const setVol = calculateSetVolume(set, loadMode, false, bw);
+      const e1rm =
+        set.reps !== undefined
+          ? estimateOneRepMax(effectiveLoad, set.reps, set.rir ?? 0)
+          : null;
 
       const current = bests.get(set.exerciseId) ?? {
         exerciseId: set.exerciseId,
@@ -228,19 +338,29 @@ export function computeExercisePersonalBests(
         maxWeightUnit: set.unit,
         maxSetVolume: 0,
         maxSessionVolume: 0,
+        bestE1RM: null,
       };
 
-      const weightInCurrentUnit = convertWeight(
-        weight,
+      const effInCurrentUnit = convertWeight(
+        effectiveLoad,
         set.unit,
         current.maxWeightUnit
       );
-      if (weightInCurrentUnit > current.maxWeight) {
-        current.maxWeight = weight;
+      if (effInCurrentUnit > current.maxWeight) {
+        current.maxWeight = effectiveLoad;
         current.maxWeightUnit = set.unit;
+        if (loadMode === 'assisted_bw' && set.weight !== undefined) {
+          current.maxRawAssistPin = set.weight;
+        }
       }
       if (setVol > current.maxSetVolume) {
         current.maxSetVolume = setVol;
+      }
+      if (e1rm !== null) {
+        const e1rmInUnit = convertWeight(e1rm, set.unit, current.maxWeightUnit);
+        if (current.bestE1RM === null || e1rmInUnit > current.bestE1RM) {
+          current.bestE1RM = e1rm;
+        }
       }
       bests.set(set.exerciseId, current);
 
@@ -264,17 +384,19 @@ export function computeExercisePersonalBests(
 export interface SessionPRSummary {
   exerciseId: string;
   exerciseName: string;
-  type: 'weight' | 'volume';
+  type: 'weight' | 'volume' | 'e1rm';
   valueLabel: string;
 }
 
 /**
  * Finds new personal records achieved in a given session compared to prior completed sessions.
+ * Handles inverted PRs for assisted_bw (less assistance = greater effective load = PR).
  */
 export function detectSessionPRs(
   session: WorkoutSession,
   allSessions: WorkoutSession[],
-  exerciseMap: Map<string, Exercise>
+  exerciseMap: Map<string, Exercise>,
+  defaultBodyweightLb = 150
 ): SessionPRSummary[] {
   const priorSessions = allSessions.filter(
     (s) =>
@@ -284,30 +406,64 @@ export function detectSessionPRs(
   );
   if (priorSessions.length === 0) return [];
 
-  const priorBests = computeExercisePersonalBests(priorSessions, exerciseMap);
+  const priorBests = computeExercisePersonalBests(
+    priorSessions,
+    exerciseMap,
+    undefined,
+    defaultBodyweightLb
+  );
+  const bw = session.userBodyweightSnapshotLb ?? defaultBodyweightLb;
   const prs: SessionPRSummary[] = [];
   const seenEx = new Set<string>();
 
-  const sessionVolByEx = new Map<string, { vol: number; maxWeight: number; unit: WeightUnit }>();
+  const sessionByEx = new Map<
+    string,
+    {
+      vol: number;
+      maxEffLoad: number;
+      minAssistPin?: number;
+      loadMode: LoadTrackingMode;
+      unit: WeightUnit;
+      bestE1RM: number | null;
+    }
+  >();
+
   for (const set of session.sets) {
-    if (!set.completed || set.isWarmup) continue;
+    if (!set.completed) continue;
+    if (isNonWorkingSetTag(getSetTag(set))) continue;
     const ex = exerciseMap.get(set.exerciseId);
-    if (!ex || ex.isCardio) continue;
-    const setVol = calculateSetVolume(set, ex.loadMode, false);
-    const entry = sessionVolByEx.get(set.exerciseId) ?? {
+    if (!ex || ex.isCardio || ex.mechanism === 'cardio_console') continue;
+
+    const loadMode = resolveSetLoadMode(set, ex);
+    const effLoad = calculateEffectiveSetLoad(set, loadMode, bw);
+    const setVol = calculateSetVolume(set, loadMode, false, bw);
+    const e1rm =
+      set.reps !== undefined
+        ? estimateOneRepMax(effLoad, set.reps, set.rir ?? 0)
+        : null;
+
+    const entry = sessionByEx.get(set.exerciseId) ?? {
       vol: 0,
-      maxWeight: 0,
+      maxEffLoad: 0,
+      loadMode,
       unit: set.unit,
+      bestE1RM: null,
     };
     entry.vol += setVol;
-    if ((set.weight ?? 0) > entry.maxWeight) {
-      entry.maxWeight = set.weight ?? 0;
+    if (effLoad > entry.maxEffLoad) {
+      entry.maxEffLoad = effLoad;
       entry.unit = set.unit;
+      if (loadMode === 'assisted_bw' && set.weight !== undefined) {
+        entry.minAssistPin = set.weight;
+      }
     }
-    sessionVolByEx.set(set.exerciseId, entry);
+    if (e1rm !== null && (entry.bestE1RM === null || e1rm > entry.bestE1RM)) {
+      entry.bestE1RM = e1rm;
+    }
+    sessionByEx.set(set.exerciseId, entry);
   }
 
-  for (const [exerciseId, stats] of sessionVolByEx.entries()) {
+  for (const [exerciseId, stats] of sessionByEx.entries()) {
     const prior = priorBests.get(exerciseId);
     if (!prior) continue;
     const ex = exerciseMap.get(exerciseId);
@@ -318,12 +474,29 @@ export function detectSessionPRs(
       prior.maxWeightUnit,
       stats.unit
     );
-    if (stats.maxWeight > priorMaxInUnit && stats.maxWeight > 0) {
+    if (stats.maxEffLoad > priorMaxInUnit && stats.maxEffLoad > 0) {
+      const valueLabel =
+        stats.loadMode === 'assisted_bw' && stats.minAssistPin !== undefined
+          ? `${stats.minAssistPin} ${stats.unit} assist (${stats.maxEffLoad} ${stats.unit} eff)`
+          : `${stats.maxEffLoad} ${stats.unit}`;
       prs.push({
         exerciseId,
         exerciseName: ex.name,
         type: 'weight',
-        valueLabel: `${stats.maxWeight} ${stats.unit}`,
+        valueLabel,
+      });
+      seenEx.add(exerciseId);
+    } else if (
+      !seenEx.has(exerciseId) &&
+      stats.bestE1RM !== null &&
+      prior.bestE1RM !== null &&
+      stats.bestE1RM > convertWeight(prior.bestE1RM, prior.maxWeightUnit, stats.unit)
+    ) {
+      prs.push({
+        exerciseId,
+        exerciseName: ex.name,
+        type: 'e1rm',
+        valueLabel: `${Math.round(stats.bestE1RM)} ${stats.unit} e1RM`,
       });
       seenEx.add(exerciseId);
     } else if (
@@ -374,7 +547,6 @@ export function computeActivitySummary(completedSessions: WorkoutSession[]): {
     return !Number.isNaN(t) && t >= sevenDaysAgo;
   }).length;
 
-  // Compute unique training dates in descending order to count consecutive-or-alternate-day streak (up to 2-day gap)
   const uniqueDates = Array.from(new Set(completed.map((s) => s.dateISO))).sort(
     (a, b) => b.localeCompare(a)
   );
@@ -403,7 +575,7 @@ export function computeActivitySummary(completedSessions: WorkoutSession[]): {
   };
 }
 
-function daysBetweenISO(earlierISO: string, laterISO: string): number {
+export function daysBetweenISO(earlierISO: string, laterISO: string): number {
   const [y1, m1, d1] = earlierISO.split('-').map(Number);
   const [y2, m2, d2] = laterISO.split('-').map(Number);
   const t1 = Date.UTC(y1, m1 - 1, d1);
@@ -422,4 +594,11 @@ export function parseMinTargetReps(repRange?: string): number {
   if (!repRange) return 10;
   const match = repRange.match(/\d+/);
   return match ? Number(match[0]) : 10;
+}
+
+export function parseMaxTargetReps(repRange?: string): number {
+  if (!repRange) return 12;
+  const matches = repRange.match(/\d+/g);
+  if (!matches || matches.length === 0) return 12;
+  return Number(matches[matches.length - 1]);
 }

@@ -1,10 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Award, Check, Copy, Flag } from 'lucide-react';
-import type { Exercise, WeightUnit, WorkoutSession } from '../../types/workout';
+import { Award, Check, Copy, Flag, GitCompare } from 'lucide-react';
+import type {
+  Exercise,
+  WeightUnit,
+  WorkoutPreset,
+  WorkoutSession,
+} from '../../types/workout';
 import {
   calculateSessionStats,
   detectSessionPRs,
 } from '../../utils/calculations';
+import { computePresetDiff } from '../../utils/analytics';
 import { formatSessionMarkdown } from '../../utils/exporters';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
@@ -12,25 +18,30 @@ import { Button } from '../../components/ui/Button';
 interface FinishWorkoutModalProps {
   open: boolean;
   session: WorkoutSession;
+  preset?: WorkoutPreset;
   allSessions: WorkoutSession[];
   exerciseMap: Map<string, Exercise>;
   preferredUnit: WeightUnit;
+  userBodyweightLb: number;
   onClose: () => void;
-  onConfirmFinish: (notes: string) => Promise<void>;
+  onConfirmFinish: (notes: string, updatePreset: boolean) => Promise<void>;
   onCopySuccess: (msg: string) => void;
 }
 
 export function FinishWorkoutModal({
   open,
   session,
+  preset,
   allSessions,
   exerciseMap,
   preferredUnit,
+  userBodyweightLb,
   onClose,
   onConfirmFinish,
   onCopySuccess,
 }: FinishWorkoutModalProps) {
   const [notes, setNotes] = useState(session.sessionNotes ?? '');
+  const [updatePreset, setUpdatePreset] = useState(false);
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -40,13 +51,25 @@ export function FinishWorkoutModal({
   );
 
   const stats = useMemo(
-    () => calculateSessionStats(previewSession, exerciseMap, preferredUnit),
-    [previewSession, exerciseMap, preferredUnit]
+    () =>
+      calculateSessionStats(
+        previewSession,
+        exerciseMap,
+        preferredUnit,
+        userBodyweightLb
+      ),
+    [previewSession, exerciseMap, preferredUnit, userBodyweightLb]
   );
 
   const prs = useMemo(
-    () => detectSessionPRs(previewSession, allSessions, exerciseMap),
-    [previewSession, allSessions, exerciseMap]
+    () =>
+      detectSessionPRs(previewSession, allSessions, exerciseMap, userBodyweightLb),
+    [previewSession, allSessions, exerciseMap, userBodyweightLb]
+  );
+
+  const presetDiff = useMemo(
+    () => computePresetDiff(previewSession, preset, exerciseMap),
+    [previewSession, preset, exerciseMap]
   );
 
   const markdownPreview = useMemo(
@@ -68,7 +91,7 @@ export function FinishWorkoutModal({
   const handleFinish = async () => {
     setSaving(true);
     try {
-      await onConfirmFinish(notes);
+      await onConfirmFinish(notes, updatePreset);
     } finally {
       setSaving(false);
     }
@@ -85,14 +108,20 @@ export function FinishWorkoutModal({
         <div className="flex flex-col gap-2">
           <Button
             id="confirm-finish-workout-btn"
-            variant="success"
+            variant="primary"
             size="lg"
             fullWidth
             disabled={saving}
             onClick={handleFinish}
           >
             <Flag className="w-4 h-4" />
-            <span>{saving ? 'Saving...' : 'Complete & Save Workout'}</span>
+            <span>
+              {saving
+                ? 'Saving...'
+                : updatePreset
+                ? 'Save Workout & Update Preset'
+                : 'Complete & Save Workout'}
+            </span>
           </Button>
           <Button
             id="finish-copy-markdown-btn"
@@ -140,16 +169,60 @@ export function FinishWorkoutModal({
             </p>
             <p
               id="finish-stat-volume"
-              className="font-mono text-lg font-bold text-emeraldset-400 tabular-nums mt-0.5"
+              className="font-mono text-lg font-bold text-cadence-400 tabular-nums mt-0.5"
             >
               {stats.totalVolume.toLocaleString()} {stats.volumeUnit}
             </p>
           </div>
         </div>
 
+        {/* End-of-Workout Preset Diff Prompt */}
+        {preset && presetDiff.hasChanges && (
+          <div
+            id="preset-diff-card"
+            className="p-3.5 rounded-2xl bg-obsidian-950 border border-cadence-500/35 space-y-2.5"
+          >
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cadence-400">
+              <GitCompare className="w-4 h-4" />
+              <span>Changes vs. Saved {preset.name}</span>
+            </div>
+            <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
+              {presetDiff.changes.map((c, idx) => (
+                <li key={idx}>{c}</li>
+              ))}
+            </ul>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                id="preset-diff-today-only"
+                type="button"
+                onClick={() => setUpdatePreset(false)}
+                className={`min-h-[40px] rounded-xl text-xs font-bold border ${
+                  !updatePreset
+                    ? 'bg-cadence-500 text-obsidian-950 border-cadence-500'
+                    : 'bg-obsidian-900 text-slate-300 border-white/10'
+                }`}
+              >
+                Today Only
+              </button>
+              <button
+                id="preset-diff-update-saved"
+                type="button"
+                onClick={() => setUpdatePreset(true)}
+                className={`min-h-[40px] rounded-xl text-xs font-bold border ${
+                  updatePreset
+                    ? 'bg-cadence-500 text-obsidian-950 border-cadence-500'
+                    : 'bg-obsidian-900 text-slate-300 border-white/10'
+                }`}
+              >
+                Update Preset
+              </button>
+            </div>
+          </div>
+        )}
+
         {prs.length > 0 && (
-          <div className="p-3.5 rounded-2xl bg-amberfit-500/10 border border-amberfit-500/35 space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amberfit-400">
+          <div className="p-3.5 rounded-2xl bg-cadence-500/10 border border-cadence-500/35 space-y-2">
+            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cadence-400">
               <Award className="w-4 h-4" />
               <span>New Personal Records</span>
             </div>
@@ -160,7 +233,7 @@ export function FinishWorkoutModal({
                   className="flex items-center justify-between gap-2"
                 >
                   <span className="font-semibold truncate">{pr.exerciseName}</span>
-                  <span className="font-mono font-bold text-amberfit-400 shrink-0">
+                  <span className="font-mono font-bold text-cadence-400 shrink-0">
                     {pr.valueLabel}
                   </span>
                 </li>
@@ -182,7 +255,7 @@ export function FinishWorkoutModal({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Energy, pump, elbow/shoulder feel, next-session target..."
-            className="w-full p-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amberfit-500/60"
+            className="w-full p-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-cadence-500/60"
           />
         </div>
 

@@ -103,7 +103,7 @@ export function SessionDetailModal({
     const csv = generateSessionsCSV([session], exerciseMap);
     triggerFileDownload(
       csv,
-      `ironlog-session-${session.dateISO}.csv`,
+      `cadence-session-${session.dateISO}.csv`,
       'text/csv;charset=utf-8'
     );
     onToast('Session CSV downloaded');
@@ -192,8 +192,8 @@ export function SessionDetailModal({
         </div>
 
         {prs.length > 0 && (
-          <div className="p-3 rounded-2xl bg-amberfit-500/10 border border-amberfit-500/30 space-y-1">
-            <p className="text-xs font-bold text-amberfit-400 flex items-center gap-1.5">
+          <div className="p-3 rounded-2xl bg-cadence-500/10 border border-cadence-500/30 space-y-1">
+            <p className="text-xs font-bold text-cadence-400 flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5" />
               Personal Records Achieved
             </p>
@@ -203,7 +203,7 @@ export function SessionDetailModal({
                 className="text-xs text-slate-200 flex justify-between"
               >
                 <span>{pr.exerciseName}</span>
-                <span className="font-mono font-bold text-amberfit-400">
+                <span className="font-mono font-bold text-cadence-400">
                   {pr.valueLabel}
                 </span>
               </p>
@@ -232,7 +232,7 @@ export function SessionDetailModal({
                     {ex?.name ?? block.exerciseId}
                   </h3>
                   {swappedFrom && (
-                    <p className="text-[11px] text-amberfit-400">
+                    <p className="text-[11px] text-cadence-400">
                       Swapped from {swappedFrom.name}
                     </p>
                   )}

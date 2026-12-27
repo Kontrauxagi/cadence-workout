@@ -143,7 +143,7 @@ export function PresetEditorModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Gym Lower — Hack & Pendulum"
-              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
             />
           </div>
           <div>
@@ -160,7 +160,7 @@ export function PresetEditorModal({
               value={code}
               onChange={(e) => setCode(e.target.value)}
               placeholder="A"
-              className="w-full min-h-[44px] px-2.5 text-center font-mono font-bold uppercase rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+              className="w-full min-h-[44px] px-2.5 text-center font-mono font-bold uppercase rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
             />
           </div>
         </div>
@@ -179,7 +179,7 @@ export function PresetEditorModal({
               onChange={(e) =>
                 setLocation(e.target.value as 'home' | 'gym' | 'any')
               }
-              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
             >
               <option value="home">Home</option>
               <option value="gym">Commercial Gym</option>
@@ -199,7 +199,7 @@ export function PresetEditorModal({
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
               placeholder="Optional short note"
-              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
             />
           </div>
         </div>
@@ -340,7 +340,7 @@ export function PresetEditorModal({
             aria-label="Choose exercise to add to preset"
             value={pickerExerciseId}
             onChange={(e) => setPickerExerciseId(e.target.value)}
-            className="flex-1 min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-amberfit-500/60"
+            className="flex-1 min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-cadence-500/60"
           >
             {sortedExercises.map((ex) => (
               <option key={ex.id} value={ex.id}>

@@ -1,4 +1,4 @@
-package com.ironlog.workoutpwa;
+package com.cadence.workout;
 
 import com.getcapacitor.BridgeActivity;
 

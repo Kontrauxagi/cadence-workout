@@ -1,4 +1,4 @@
-name: Deploy IronLog PWA to GitHub Pages
+name: Deploy Cadence PWA to GitHub Pages
 
 on:
   push:

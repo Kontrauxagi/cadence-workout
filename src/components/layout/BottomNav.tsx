@@ -43,7 +43,7 @@ export function BottomNav({
               aria-current={isActive ? 'page' : undefined}
               className={`relative min-h-[52px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors ${
                 isActive
-                  ? 'text-amberfit-400'
+                  ? 'text-cadence-400'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
