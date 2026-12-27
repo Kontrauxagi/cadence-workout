@@ -24,6 +24,7 @@ import {
   type JointFlagLevel,
   type JointLocation,
   type PulleyRatio,
+  type ScannedMachineProfile,
   type SessionExerciseBlock,
   type SetLog,
   type SetTypeTag,
@@ -41,6 +42,7 @@ import type { ProgressionSuggestion } from '../../utils/analytics';
 import { generateWarmupSets } from '../../utils/plateMath';
 import { NumberStepper } from '../../components/ui/NumberStepper';
 import { CardioBlock } from './CardioBlock';
+import { MachineSettingsBadges } from './MachineSettingsBadges';
 
 const SET_TAG_OPTIONS: SetTypeTag[] = [
   'working',
@@ -60,6 +62,7 @@ interface ExerciseBlockCardProps {
   swappedFromExercise?: Exercise;
   sets: SetLog[];
   activeProfile?: EquipmentProfile;
+  machineProfiles?: ScannedMachineProfile[];
   userBodyweightLb: number;
   progressionSuggestion?: ProgressionSuggestion | null;
   supersetBadge?: string; // e.g., 'A1' or 'A2'
@@ -83,6 +86,7 @@ export function ExerciseBlockCard({
   swappedFromExercise,
   sets,
   activeProfile,
+  machineProfiles = [],
   userBodyweightLb,
   progressionSuggestion,
   supersetBadge,
@@ -106,6 +110,16 @@ export function ExerciseBlockCard({
     exercise.pinnedSetupNote ?? exercise.setupHint ?? ''
   );
   const [progressionDismissed, setProgressionDismissed] = useState(false);
+
+  const activeMachineProfile =
+    machineProfiles.find((p) => p.id === block.machineProfileId) ??
+    machineProfiles[0];
+  const showMachineSettings =
+    machineProfiles.length > 0 ||
+    exercise.category === 'machine' ||
+    exercise.category === 'cable' ||
+    exercise.category === 'smith' ||
+    exercise.category === 'bench';
 
   const isCardio = Boolean(exercise.isCardio || exercise.mechanism === 'cardio_console');
   const isCable = exercise.mechanism === 'cable_stack';
@@ -389,6 +403,20 @@ export function ExerciseBlockCard({
         </div>
       </div>
 
+      {/* Pinned "My Settings" Badges & Machine Nickname */}
+      {showMachineSettings && !isCardio && (
+        <MachineSettingsBadges
+          exerciseId={exercise.id}
+          exerciseName={exercise.name}
+          profiles={machineProfiles}
+          selectedProfileId={block.machineProfileId}
+          onSelectProfile={(profileId) =>
+            onUpdateBlock(block.id, { machineProfileId: profileId })
+          }
+          onToast={onToast}
+        />
+      )}
+
       {/* Double Progression Ready Banner */}
       {progressionSuggestion?.ready && !progressionDismissed && (
         <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-cadence-500/12 border border-cadence-500/35 text-xs text-cadence-300">
@@ -467,6 +495,88 @@ export function ExerciseBlockCard({
       {/* Collapsible Cues & Setup Drawer */}
       {cuesOpen && (
         <div className="p-3.5 rounded-2xl bg-obsidian-950/85 border border-white/10 space-y-3">
+          {activeMachineProfile && (
+            <div
+              data-saved-machine-guide={activeMachineProfile.id}
+              className="p-3 rounded-xl bg-obsidian-900 border border-cadence-500/30 space-y-2.5"
+            >
+              <div className="flex items-start gap-3">
+                {activeMachineProfile.thumbnailDataUrl && (
+                  <img
+                    src={activeMachineProfile.thumbnailDataUrl}
+                    alt={activeMachineProfile.nickname || activeMachineProfile.detectedName}
+                    className="w-16 h-16 rounded-lg object-cover border border-white/10 shrink-0"
+                  />
+                )}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-bold text-white">
+                      {activeMachineProfile.nickname || activeMachineProfile.detectedName}
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                        activeMachineProfile.confidence === 'high'
+                          ? 'bg-emeraldset-500/20 text-emeraldset-400'
+                          : activeMachineProfile.confidence === 'medium'
+                          ? 'bg-amber-500/20 text-amber-300'
+                          : 'bg-red-500/20 text-red-300'
+                      }`}
+                    >
+                      {activeMachineProfile.confidence}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Saved offline guide • {activeMachineProfile.detectedName}
+                  </p>
+                </div>
+              </div>
+
+              {activeMachineProfile.adjustments.length > 0 && (
+                <div className="space-y-1 text-xs">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-cadence-400">
+                    Knob-by-Knob Breakdown
+                  </p>
+                  {activeMachineProfile.adjustments.map((adj, i) => (
+                    <p key={i} className="text-slate-300 leading-snug">
+                      <strong className="text-white">{adj.label}</strong>
+                      {adj.mySetting ? (
+                        <span className="font-mono text-cadence-300">
+                          {' '}({adj.mySetting})
+                        </span>
+                      ) : null}
+                      : {adj.guidance}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {activeMachineProfile.formCues.length > 0 && (
+                <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
+                  {activeMachineProfile.formCues.map((cue, i) => (
+                    <li key={i}>{cue}</li>
+                  ))}
+                </ul>
+              )}
+
+              {activeMachineProfile.commonMistakes.length > 0 && (
+                <div className="text-xs text-amber-200/90 space-y-0.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                    Avoid
+                  </p>
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {activeMachineProfile.commonMistakes.map((m, i) => (
+                      <li key={i}>{m}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <p className="text-[10px] text-emeraldset-300 bg-emeraldset-500/10 border border-emeraldset-500/25 rounded-lg px-2.5 py-1.5">
+                Safety: Always test a new machine with no weight or the lightest pin on Rep 1.
+              </p>
+            </div>
+          )}
+
           {exercise.setupHint && (
             <p className="text-xs text-slate-300">
               <span className="font-bold text-slate-200">Setup:</span>{' '}

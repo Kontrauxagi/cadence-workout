@@ -5,11 +5,15 @@ import type {
   EquipmentCategory,
   EquipmentProfile,
   Exercise,
+  PendingMachineScan,
   ResistanceMechanism,
+  ScannedMachineProfile,
   WeightUnit,
   WorkoutPreset,
   WorkoutSession,
 } from '../types/workout';
+
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 
 function inferMechanismFromCategory(category: EquipmentCategory): ResistanceMechanism {
   switch (category) {
@@ -37,9 +41,11 @@ export class WorkoutDatabase extends Dexie {
   sessions!: EntityTable<WorkoutSession, 'id'>;
   appSettings!: EntityTable<AppSetting, 'key'>;
   equipmentProfiles!: EntityTable<EquipmentProfile, 'id'>;
+  machineProfiles!: EntityTable<ScannedMachineProfile, 'id'>;
+  pendingScans!: EntityTable<PendingMachineScan, 'id'>;
 
   constructor() {
-    // Keep DB name unchanged so existing v1 sessions upgrade seamlessly
+    // Keep DB name unchanged so existing v1/v2 sessions upgrade seamlessly
     super('WorkoutLoggerPWA');
 
     this.version(1).stores({
@@ -83,6 +89,16 @@ export class WorkoutDatabase extends Dexie {
             }
           });
       });
+
+    this.version(3).stores({
+      exercises: 'id, name, category, mechanism, isCardio',
+      presets: 'id, code, location, updatedAt',
+      sessions: 'id, dateISO, presetId, status, startedAt',
+      appSettings: 'key',
+      equipmentProfiles: 'id, location',
+      machineProfiles: 'id, exerciseId, updatedAt',
+      pendingScans: 'id, status, createdAt',
+    });
   }
 }
 
@@ -94,6 +110,8 @@ export async function getAppSettingsSnapshot(): Promise<AppSettingsSnapshot> {
   const unit = map.get('defaultUnit');
   const bwRaw = Number(map.get('userBodyweightLb'));
   const workoutsRaw = Number(map.get('workoutsSinceBackup'));
+  const rawKey = map.get('geminiApiKey');
+  const rawModel = map.get('geminiModel');
 
   return {
     defaultUnit: unit === 'kg' ? 'kg' : 'lb',
@@ -111,6 +129,14 @@ export async function getAppSettingsSnapshot(): Promise<AppSettingsSnapshot> {
     workoutsSinceBackup: !Number.isNaN(workoutsRaw) && workoutsRaw >= 0 ? workoutsRaw : 0,
     keepScreenAwake: map.get('keepScreenAwake') === true,
     dismissedInstallBanner: map.get('dismissedInstallBanner') === true,
+    geminiApiKey:
+      typeof rawKey === 'string' && rawKey.trim().length > 0
+        ? rawKey.trim()
+        : undefined,
+    geminiModel:
+      typeof rawModel === 'string' && rawModel.trim().length > 0
+        ? rawModel.trim()
+        : DEFAULT_GEMINI_MODEL,
   };
 }
 
@@ -119,6 +145,10 @@ export async function updateAppSetting<K extends AppSetting['key']>(
   value: AppSetting['value']
 ): Promise<void> {
   await db.appSettings.put({ key, value });
+}
+
+export async function deleteAppSetting(key: AppSetting['key']): Promise<void> {
+  await db.appSettings.delete(key);
 }
 
 export async function setDefaultUnit(unit: WeightUnit): Promise<void> {

@@ -1,10 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, Clock, Flag, Plus, Sun, Trash2 } from 'lucide-react';
+import {
+  Camera,
+  ChevronLeft,
+  Clock,
+  Compass,
+  Flag,
+  Plus,
+  Sun,
+  Trash2,
+} from 'lucide-react';
 import { appendHomeDumbbellWeight, db, updateAppSetting } from '../../db/database';
 import type {
   AppSettingsSnapshot,
   EquipmentProfile,
   Exercise,
+  ScannedMachineProfile,
   SessionExerciseBlock,
   SetLog,
   WeightUnit,
@@ -36,9 +46,12 @@ interface ActiveSessionViewProps {
   allSessions: WorkoutSession[];
   exercises: Exercise[];
   equipmentProfiles: EquipmentProfile[];
+  machineProfiles: ScannedMachineProfile[];
   settings: AppSettingsSnapshot;
   autoOpenAddGymPicker?: boolean;
   onConsumeAutoOpenPicker?: () => void;
+  onOpenScanner: (defaultExerciseId?: string) => void;
+  onOpenSetupBasics: () => void;
   onMinimize: () => void;
   onFinished: () => void;
   onToast: (message: string, tone?: 'success' | 'error') => void;
@@ -50,9 +63,12 @@ export function ActiveSessionView({
   allSessions,
   exercises,
   equipmentProfiles,
+  machineProfiles,
   settings,
   autoOpenAddGymPicker = false,
   onConsumeAutoOpenPicker,
+  onOpenScanner,
+  onOpenSetupBasics,
   onMinimize,
   onFinished,
   onToast,
@@ -463,6 +479,28 @@ export function ActiveSessionView({
         </div>
       </header>
 
+      {/* Quick Machine Scanner & Setup Cheat Sheet Bar */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          id="runner-scan-machine-btn"
+          type="button"
+          onClick={() => onOpenScanner()}
+          className="min-h-[42px] px-3 rounded-xl bg-obsidian-900 border border-cadence-500/35 text-cadence-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-cadence-500/10 transition-colors"
+        >
+          <Camera className="w-3.5 h-3.5 text-cadence-400 shrink-0" />
+          <span className="whitespace-nowrap">Scan Machine</span>
+        </button>
+        <button
+          id="runner-setup-basics-btn"
+          type="button"
+          onClick={onOpenSetupBasics}
+          className="min-h-[42px] px-3 rounded-xl bg-obsidian-900 border border-white/10 text-slate-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-obsidian-800 transition-colors"
+        >
+          <Compass className="w-3.5 h-3.5 text-cadence-400 shrink-0" />
+          <span className="whitespace-nowrap">Setup Basics</span>
+        </button>
+      </div>
+
       {/* Exercise Blocks */}
       {sortedBlocks.length === 0 ? (
         <div className="surface-card rounded-3xl p-6 text-center space-y-3">
@@ -499,6 +537,9 @@ export function ActiveSessionView({
               discreteWeights: activeProfile?.discreteDumbbellWeightsLb,
               presetId: session.presetId,
             });
+            const blockMachineProfiles = machineProfiles.filter(
+              (mp) => mp.exerciseId === exercise.id
+            );
 
             return (
               <ExerciseBlockCard
@@ -508,6 +549,7 @@ export function ActiveSessionView({
                 swappedFromExercise={swappedFrom}
                 sets={blockSets}
                 activeProfile={activeProfile}
+                machineProfiles={blockMachineProfiles}
                 userBodyweightLb={
                   session.userBodyweightSnapshotLb ?? settings.userBodyweightLb
                 }
@@ -581,6 +623,10 @@ export function ActiveSessionView({
         exercises={exercises}
         onClose={() => setAddModalOpen(false)}
         onSelectExercise={handleSelectAddExercise}
+        onOpenScanner={() => {
+          setAddModalOpen(false);
+          onOpenScanner();
+        }}
       />
 
       <PlateCalculatorModal

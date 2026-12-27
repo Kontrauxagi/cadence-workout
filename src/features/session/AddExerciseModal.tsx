@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { Camera, Plus, Search } from 'lucide-react';
 import { db } from '../../db/database';
 import { filterExercisesByQuery } from '../../db/seed';
 import type {
@@ -47,6 +47,7 @@ interface AddExerciseModalProps {
   exercises: Exercise[];
   onClose: () => void;
   onSelectExercise: (exercise: Exercise) => void;
+  onOpenScanner?: () => void;
 }
 
 export function AddExerciseModal({
@@ -55,6 +56,7 @@ export function AddExerciseModal({
   exercises,
   onClose,
   onSelectExercise,
+  onOpenScanner,
 }: AddExerciseModalProps) {
   const [filter, setFilter] = useState<PickerFilter>(initialFilter);
   const [query, setQuery] = useState('');
@@ -325,6 +327,18 @@ export function AddExerciseModal({
               );
             })}
           </div>
+
+          {onOpenScanner && (
+            <button
+              id="add-modal-scan-machine-btn"
+              type="button"
+              onClick={onOpenScanner}
+              className="w-full min-h-[48px] px-3.5 rounded-2xl bg-cadence-500/15 border border-cadence-500/45 text-cadence-300 font-bold text-sm flex items-center justify-center gap-2 hover:bg-cadence-500/20 transition-colors"
+            >
+              <Camera className="w-4 h-4 text-cadence-400" />
+              <span>Scan Machine with Camera</span>
+            </button>
+          )}
 
           <button
             id="inline-create-exercise-btn"

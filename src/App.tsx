@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, updateAppSetting } from './db/database';
+import { DEFAULT_GEMINI_MODEL, db, updateAppSetting } from './db/database';
 import { ensureDatabaseSeeded, getActiveEquipmentProfile } from './db/seed';
 import type {
   AppSettingsSnapshot,
+  Exercise,
   NavTab,
+  ScannedMachineProfile,
   WorkoutPreset,
 } from './types/workout';
 import {
@@ -18,10 +20,14 @@ import { TodayView } from './features/today/TodayView';
 import { ActiveSessionView } from './features/session/ActiveSessionView';
 import { PresetsView } from './features/presets/PresetsView';
 import { LibraryView } from './features/library/LibraryView';
+import { MachineSetupBasicsModal } from './features/library/MachineSetupBasicsModal';
 import { HistoryView } from './features/history/HistoryView';
 import { SettingsView } from './features/settings/SettingsView';
 import { EquipmentProfilesModal } from './features/settings/EquipmentProfilesModal';
+import { ScanMachineModal } from './features/scanner/ScanMachineModal';
+import { PendingScansModal } from './features/scanner/PendingScansModal';
 import {
+  addExerciseToSession,
   startBlankGymSession,
   startQuickLogSession,
   startSessionFromPreset,
@@ -33,6 +39,12 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>('today');
   const [profilesModalOpen, setProfilesModalOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerDefaultExerciseId, setScannerDefaultExerciseId] = useState<
+    string | undefined
+  >(undefined);
+  const [pendingModalOpen, setPendingModalOpen] = useState(false);
+  const [setupBasicsOpen, setSetupBasicsOpen] = useState(false);
   const [viewingRunner, setViewingRunner] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem(RUNNER_FLAG_KEY) === '1';
@@ -81,6 +93,10 @@ export default function App() {
   const settingRows = useLiveQuery(() => db.appSettings.toArray(), []) ?? [];
   const equipmentProfiles =
     useLiveQuery(() => db.equipmentProfiles.toArray(), []) ?? [];
+  const machineProfiles =
+    useLiveQuery(() => db.machineProfiles.toArray(), []) ?? [];
+  const pendingScans =
+    useLiveQuery(() => db.pendingScans.toArray(), []) ?? [];
 
   const settings = useMemo<AppSettingsSnapshot>(() => {
     const map = new Map(settingRows.map((r) => [r.key, r.value]));
@@ -102,6 +118,16 @@ export default function App() {
       workoutsSinceBackup: !Number.isNaN(wkRaw) && wkRaw >= 0 ? wkRaw : 0,
       keepScreenAwake: map.get('keepScreenAwake') === true,
       dismissedInstallBanner: map.get('dismissedInstallBanner') === true,
+      geminiApiKey:
+        typeof map.get('geminiApiKey') === 'string' &&
+        (map.get('geminiApiKey') as string).trim().length > 0
+          ? (map.get('geminiApiKey') as string)
+          : undefined,
+      geminiModel:
+        typeof map.get('geminiModel') === 'string' &&
+        (map.get('geminiModel') as string).trim().length > 0
+          ? (map.get('geminiModel') as string)
+          : DEFAULT_GEMINI_MODEL,
     };
   }, [settingRows]);
 
@@ -118,6 +144,48 @@ export default function App() {
   const exerciseMap = useMemo(
     () => new Map(exercises.map((e) => [e.id, e])),
     [exercises]
+  );
+
+  const openScanner = useCallback((defaultExerciseId?: string) => {
+    setScannerDefaultExerciseId(defaultExerciseId);
+    setScannerOpen(true);
+  }, []);
+
+  const handleSavedMachineProfile = useCallback(
+    async (profile: ScannedMachineProfile, exercise: Exercise) => {
+      if (viewingRunner && activeSession) {
+        const alreadyInSession = activeSession.blocks.some(
+          (b) => b.exerciseId === exercise.id
+        );
+        if (!alreadyInSession) {
+          await addExerciseToSession(
+            activeSession,
+            exercise,
+            settings.defaultUnit,
+            settings.userBodyweightLb
+          );
+          const refreshed = await db.sessions.get(activeSession.id);
+          if (refreshed) {
+            const updatedBlocks = refreshed.blocks.map((b) =>
+              b.exerciseId === exercise.id
+                ? { ...b, machineProfileId: profile.id }
+                : b
+            );
+            await db.sessions.put({ ...refreshed, blocks: updatedBlocks });
+          }
+          showToast(`Saved & added ${exercise.name} to workout`);
+          return;
+        }
+      }
+      showToast(`Saved ${profile.nickname || profile.detectedName} to My Gym`);
+    },
+    [
+      viewingRunner,
+      activeSession,
+      settings.defaultUnit,
+      settings.userBodyweightLb,
+      showToast,
+    ]
   );
 
   const handleStartPreset = async (preset: WorkoutPreset) => {
@@ -214,9 +282,12 @@ export default function App() {
             allSessions={sessions}
             exercises={exercises}
             equipmentProfiles={equipmentProfiles}
+            machineProfiles={machineProfiles}
             settings={settings}
             autoOpenAddGymPicker={autoOpenGymPicker}
             onConsumeAutoOpenPicker={() => setAutoOpenGymPicker(false)}
+            onOpenScanner={openScanner}
+            onOpenSetupBasics={() => setSetupBasicsOpen(true)}
             onMinimize={() => setRunnerVisible(false)}
             onFinished={() => {
               setRunnerVisible(false);
@@ -231,12 +302,14 @@ export default function App() {
             sessions={sessions}
             activeSession={activeSession}
             activeProfile={activeProfile}
+            pendingScans={pendingScans}
             preferredUnit={settings.defaultUnit}
             userBodyweightLb={settings.userBodyweightLb}
             onStartPreset={handleStartPreset}
             onStartBlankGym={handleStartBlankGym}
             onStartQuickLog={handleStartQuickLog}
             onOpenProfiles={() => setProfilesModalOpen(true)}
+            onOpenPendingScans={() => setPendingModalOpen(true)}
             onResumeActive={() => setRunnerVisible(true)}
           />
         ) : activeTab === 'presets' ? (
@@ -248,7 +321,15 @@ export default function App() {
             onToast={showToast}
           />
         ) : activeTab === 'gear' ? (
-          <LibraryView exercises={exercises} onToast={showToast} />
+          <LibraryView
+            exercises={exercises}
+            machineProfiles={machineProfiles}
+            pendingScans={pendingScans}
+            onOpenScanner={openScanner}
+            onOpenPendingScans={() => setPendingModalOpen(true)}
+            onOpenSetupBasics={() => setSetupBasicsOpen(true)}
+            onToast={showToast}
+          />
         ) : activeTab === 'settings' ? (
           <SettingsView
             settings={settings}
@@ -257,6 +338,7 @@ export default function App() {
               exercises: exercises.length,
               presets: presets.length,
               sessions: sessions.length,
+              machineProfiles: machineProfiles.length,
             }}
             onToast={showToast}
           />
@@ -277,6 +359,42 @@ export default function App() {
         activeProfileId={settings.activeProfileId}
         onClose={() => setProfilesModalOpen(false)}
         onToast={showToast}
+      />
+
+      <ScanMachineModal
+        open={scannerOpen}
+        onClose={() => {
+          setScannerOpen(false);
+          setScannerDefaultExerciseId(undefined);
+        }}
+        exercises={exercises}
+        settings={settings}
+        defaultExerciseId={scannerDefaultExerciseId}
+        onGoToSettings={() => {
+          setRunnerVisible(false);
+          setActiveTab('settings');
+        }}
+        onSavedProfile={handleSavedMachineProfile}
+        onToast={showToast}
+      />
+
+      <PendingScansModal
+        open={pendingModalOpen}
+        onClose={() => setPendingModalOpen(false)}
+        pendingScans={pendingScans}
+        exercises={exercises}
+        settings={settings}
+        onGoToSettings={() => {
+          setRunnerVisible(false);
+          setActiveTab('settings');
+        }}
+        onSavedProfile={handleSavedMachineProfile}
+        onToast={showToast}
+      />
+
+      <MachineSetupBasicsModal
+        open={setupBasicsOpen}
+        onClose={() => setSetupBasicsOpen(false)}
       />
     </>
   );

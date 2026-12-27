@@ -2,15 +2,27 @@ import { useRef, useState } from 'react';
 import {
   Bell,
   Building2,
+  CheckCircle2,
   Download,
+  Eye,
+  EyeOff,
   HardDrive,
+  KeyRound,
+  Loader2,
   Scale,
+  Sparkles,
+  Trash2,
   Upload,
   User,
   Vibrate,
 } from 'lucide-react';
-import { setDefaultUnit, updateAppSetting } from '../../db/database';
+import {
+  deleteAppSetting,
+  setDefaultUnit,
+  updateAppSetting,
+} from '../../db/database';
 import type { AppSettingsSnapshot, EquipmentProfile } from '../../types/workout';
+import { testGeminiApiKey } from '../../services/visionScanner';
 import {
   exportFullBackupJSON,
   importFullBackupJSON,
@@ -23,7 +35,12 @@ import { EquipmentProfilesModal } from './EquipmentProfilesModal';
 interface SettingsViewProps {
   settings: AppSettingsSnapshot;
   equipmentProfiles: EquipmentProfile[];
-  counts: { exercises: number; presets: number; sessions: number };
+  counts: {
+    exercises: number;
+    presets: number;
+    sessions: number;
+    machineProfiles?: number;
+  };
   onToast: (message: string, tone?: 'success' | 'error') => void;
 }
 
@@ -37,9 +54,54 @@ export function SettingsView({
   const [busy, setBusy] = useState(false);
   const [profilesOpen, setProfilesOpen] = useState(false);
 
+  // Gemini Vision API key state
+  const [showKey, setShowKey] = useState(false);
+  const [keyDraft, setKeyDraft] = useState(settings.geminiApiKey ?? '');
+  const [testingKey, setTestingKey] = useState(false);
+  const [keyStatus, setKeyStatus] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
   const activeProfile = equipmentProfiles.find(
     (p) => p.id === settings.activeProfileId
   );
+
+  const handleSaveKey = async (val: string) => {
+    setKeyDraft(val);
+    setKeyStatus(null);
+    const trimmed = val.trim();
+    if (trimmed) {
+      await updateAppSetting('geminiApiKey', trimmed);
+    } else {
+      await deleteAppSetting('geminiApiKey');
+    }
+  };
+
+  const handleTestKey = async () => {
+    const trimmed = (keyDraft || settings.geminiApiKey || '').trim();
+    if (!trimmed) {
+      setKeyStatus({ ok: false, message: 'Paste your Gemini API key first.' });
+      return;
+    }
+    setTestingKey(true);
+    setKeyStatus(null);
+    try {
+      await updateAppSetting('geminiApiKey', trimmed);
+      const res = await testGeminiApiKey(trimmed);
+      setKeyStatus(res);
+      onToast(res.message, res.ok ? 'success' : 'error');
+    } finally {
+      setTestingKey(false);
+    }
+  };
+
+  const handleClearKey = async () => {
+    setKeyDraft('');
+    setKeyStatus(null);
+    await deleteAppSetting('geminiApiKey');
+    onToast('Gemini API key removed from this device');
+  };
 
   const handleExportJSON = async () => {
     setBusy(true);
@@ -50,7 +112,7 @@ export function SettingsView({
         makeExportFilename('cadence-backup', 'json'),
         'application/json'
       );
-      onToast('Full JSON backup downloaded');
+      onToast('Full JSON backup downloaded (API key excluded)');
     } catch {
       onToast('Failed to export JSON backup', 'error');
     } finally {
@@ -84,12 +146,142 @@ export function SettingsView({
     <section id="settings-view" className="space-y-4">
       <header>
         <p className="text-xs font-bold uppercase tracking-widest text-cadence-400">
-          Preferences &amp; Backup
+          Preferences, AI Scanner &amp; Backup
         </p>
         <h1 className="text-2xl font-extrabold tracking-tight text-white">
           Settings
         </h1>
       </header>
+
+      {/* AI Machine Scanner (Personal Gemini API Key) */}
+      <div
+        id="gemini-settings-card"
+        className="surface-card rounded-3xl p-4 space-y-3"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="w-4 h-4 text-cadence-400" />
+            <h2 className="text-sm font-bold text-white">
+              AI Machine Scanner (Gemini Vision)
+            </h2>
+          </div>
+          {settings.geminiApiKey && (
+            <span className="px-2 py-0.5 rounded-full bg-emeraldset-500/20 text-[10px] font-bold text-emeraldset-400 inline-flex items-center gap-1">
+              <CheckCircle2 className="w-3 h-3" />
+              Saved
+            </span>
+          )}
+        </div>
+
+        <p className="text-xs text-slate-400 leading-relaxed">
+          Stored strictly on this device in IndexedDB. Never sent to any Cadence
+          backend and <strong className="text-slate-200">never included</strong>{' '}
+          in JSON backups.
+        </p>
+
+        <div className="space-y-2">
+          <label
+            htmlFor="setting-gemini-api-key"
+            className="block text-[11px] font-semibold text-slate-300"
+          >
+            Personal Gemini API Key
+          </label>
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex-1">
+              <KeyRound className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="setting-gemini-api-key"
+                type={showKey ? 'text' : 'password'}
+                autoComplete="off"
+                value={keyDraft}
+                onChange={(e) => handleSaveKey(e.target.value)}
+                placeholder="Paste AIza... key from Google AI Studio"
+                className="w-full min-h-[44px] pl-9 pr-3 rounded-xl bg-obsidian-950 border border-white/10 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-cadence-500/60"
+              />
+            </div>
+            <button
+              id="toggle-gemini-key-visibility"
+              type="button"
+              aria-label={showKey ? 'Hide API key' : 'Show API key'}
+              onClick={() => setShowKey((v) => !v)}
+              className="min-h-[44px] min-w-[44px] rounded-xl bg-obsidian-900 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center"
+            >
+              {showKey ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label
+            htmlFor="setting-gemini-model"
+            className="block text-[11px] font-semibold text-slate-300"
+          >
+            Vision Model
+          </label>
+          <select
+            id="setting-gemini-model"
+            value={settings.geminiModel}
+            onChange={(e) => updateAppSetting('geminiModel', e.target.value)}
+            className="w-full min-h-[44px] px-3 rounded-xl bg-obsidian-950 border border-white/10 text-xs font-mono text-white"
+          >
+            <option value="gemini-3.8-flash">
+              gemini-3.8-flash (Default — Highest Accuracy)
+            </option>
+            <option value="gemini-3.5-flash-lite">
+              gemini-3.5-flash-lite (Fast &amp; Low Cost)
+            </option>
+            <option value="gemini-2.5-flash-lite">
+              gemini-2.5-flash-lite (Legacy Lite)
+            </option>
+          </select>
+        </div>
+
+        {keyStatus && (
+          <p
+            id="gemini-key-status"
+            className={`text-xs rounded-xl px-3 py-2 border ${
+              keyStatus.ok
+                ? 'bg-emeraldset-500/10 border-emeraldset-500/35 text-emeraldset-300'
+                : 'bg-red-500/10 border-red-500/35 text-red-300'
+            }`}
+          >
+            {keyStatus.message}
+          </p>
+        )}
+
+        <div className="flex items-center gap-2">
+          <Button
+            id="test-gemini-key-btn"
+            variant="primary"
+            size="sm"
+            disabled={testingKey}
+            onClick={handleTestKey}
+            className="flex-1"
+          >
+            {testingKey ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4" />
+            )}
+            <span>{testingKey ? 'Testing...' : 'Test Key'}</span>
+          </Button>
+          {settings.geminiApiKey && (
+            <Button
+              id="clear-gemini-key-btn"
+              variant="danger"
+              size="sm"
+              onClick={handleClearKey}
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Clear</span>
+            </Button>
+          )}
+        </div>
+      </div>
 
       {/* Weight Unit */}
       <div className="surface-card rounded-3xl p-4 space-y-3">
@@ -232,28 +424,34 @@ export function SettingsView({
             </h2>
           </div>
           <span className="text-[11px] font-mono text-emeraldset-400">
-            IndexedDB v2
+            IndexedDB v3
           </span>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="p-2.5 rounded-xl bg-obsidian-950 border border-white/5">
+        <div className="grid grid-cols-4 gap-1.5 text-center">
+          <div className="p-2 rounded-xl bg-obsidian-950 border border-white/5">
             <p className="font-mono text-base font-bold text-white tabular-nums">
               {counts.sessions}
             </p>
-            <p className="text-[11px] text-slate-400">Sessions</p>
+            <p className="text-[10px] text-slate-400">Sessions</p>
           </div>
-          <div className="p-2.5 rounded-xl bg-obsidian-950 border border-white/5">
+          <div className="p-2 rounded-xl bg-obsidian-950 border border-white/5">
             <p className="font-mono text-base font-bold text-white tabular-nums">
               {counts.presets}
             </p>
-            <p className="text-[11px] text-slate-400">Presets</p>
+            <p className="text-[10px] text-slate-400">Presets</p>
           </div>
-          <div className="p-2.5 rounded-xl bg-obsidian-950 border border-white/5">
+          <div className="p-2 rounded-xl bg-obsidian-950 border border-white/5">
             <p className="font-mono text-base font-bold text-white tabular-nums">
               {counts.exercises}
             </p>
-            <p className="text-[11px] text-slate-400">Exercises</p>
+            <p className="text-[10px] text-slate-400">Exercises</p>
+          </div>
+          <div className="p-2 rounded-xl bg-obsidian-950 border border-white/5">
+            <p className="font-mono text-base font-bold text-cadence-400 tabular-nums">
+              {counts.machineProfiles ?? 0}
+            </p>
+            <p className="text-[10px] text-slate-400">Saved Gym</p>
           </div>
         </div>
 

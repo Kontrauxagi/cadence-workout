@@ -242,6 +242,38 @@ export interface SessionExerciseBlock {
   pulleyRatio?: PulleyRatio;
   attachment?: CableAttachment;
   baseWeightLb?: number;
+  // v2.1 machine profile link
+  machineProfileId?: string;
+}
+
+export interface MachineAdjustment {
+  label: string;           // e.g., "Seat Height", "Hip Pad", "Ankle Lock"
+  guidance: string;        // AI or user explanation of what it controls
+  mySetting?: string;      // User's personal saved value, e.g., "4" or "Hole 3"
+}
+
+export interface ScannedMachineProfile {
+  id: string;
+  exerciseId: string;      // Links to Exercise.id
+  nickname?: string;       // e.g., "Hip Thrust near turf"
+  detectedName: string;    // e.g., "Plate-Loaded Hip Thrust Machine"
+  confidence: 'high' | 'medium' | 'low';
+  adjustments: MachineAdjustment[];
+  formCues: string[];      // Max 3 concise cues
+  commonMistakes: string[];
+  thumbnailDataUrl?: string; // Small compressed local preview (optional)
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PendingMachineScan {
+  id: string;
+  imageDataUrl: string;    // Compressed JPEG data URL stored offline
+  userNote?: string;
+  linkedExerciseId?: string;
+  createdAt: string;
+  status: 'queued' | 'analyzing' | 'failed';
+  errorMessage?: string;
 }
 
 export interface WorkoutSession {
@@ -272,7 +304,9 @@ export type AppSettingKey =
   | 'activeProfileId'
   | 'workoutsSinceBackup'
   | 'keepScreenAwake'
-  | 'dismissedInstallBanner';
+  | 'dismissedInstallBanner'
+  | 'geminiApiKey'
+  | 'geminiModel';
 
 export interface AppSetting {
   key: AppSettingKey;
@@ -289,6 +323,8 @@ export interface AppSettingsSnapshot {
   workoutsSinceBackup: number;
   keepScreenAwake: boolean;
   dismissedInstallBanner: boolean;
+  geminiApiKey?: string;
+  geminiModel: string;
 }
 
 export type NavTab = 'today' | 'presets' | 'gear' | 'history' | 'settings';
@@ -301,6 +337,7 @@ export interface FullBackupPayload {
   sessions: WorkoutSession[];
   settings: AppSetting[];
   equipmentProfiles?: EquipmentProfile[];
+  machineProfiles?: ScannedMachineProfile[];
 }
 
 export const CABLE_ATTACHMENT_LABELS: Record<CableAttachment, string> = {

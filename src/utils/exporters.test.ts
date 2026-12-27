@@ -88,7 +88,7 @@ describe('Cadence v2 Exporters & Backup Validation', () => {
     expect(lines[2]).toContain('203,120');
   });
 
-  it('accepts both v1 and v2 JSON backup schemas and rejects malformed payloads', () => {
+  it('accepts v1, v2, and v3 JSON backup schemas and validates machineProfiles', () => {
     const v1 = validateBackupPayload({
       schemaVersion: 1,
       exportedAt: '2026-12-26T12:00:00Z',
@@ -110,6 +110,75 @@ describe('Cadence v2 Exporters & Backup Validation', () => {
     });
     expect(v2.valid).toBe(true);
 
+    const v3 = validateBackupPayload({
+      schemaVersion: 3,
+      exportedAt: '2026-12-27T01:00:00Z',
+      exercises: SEED_EXERCISES,
+      presets: SEED_PRESETS,
+      sessions: [],
+      settings: [{ key: 'geminiModel', value: 'gemini-3.8-flash' }],
+      equipmentProfiles: [],
+      machineProfiles: [
+        {
+          id: 'mp-1',
+          exerciseId: 'ex-hip-thrust-machine',
+          nickname: 'Hip Thrust near turf',
+          detectedName: 'Plate-Loaded Standing Hip Thrust',
+          confidence: 'high',
+          adjustments: [{ label: 'Hip Pad', guidance: 'Align at crease', mySetting: '2' }],
+          formCues: ['Brace core'],
+          commonMistakes: ['Overarching lower back'],
+          createdAt: '2026-12-27T00:00:00Z',
+          updatedAt: '2026-12-27T00:00:00Z',
+        },
+        // Malformed entry without id should be filtered safely
+        { bad: true },
+      ],
+    });
+    expect(v3.valid).toBe(true);
+    expect(v3.payload?.schemaVersion).toBe(3);
+    expect(v3.payload?.machineProfiles).toHaveLength(1);
+    expect(v3.payload?.machineProfiles?.[0].nickname).toBe('Hip Thrust near turf');
+
     expect(validateBackupPayload({ exercises: 'nope' }).valid).toBe(false);
+  });
+
+  it('exportFullBackupJSON excludes geminiApiKey and pendingScans while including machineProfiles', async () => {
+    const { db } = await import('../db/database');
+    const { exportFullBackupJSON } = await import('./exporters');
+    const { vi } = await import('vitest');
+
+    const putSpy = vi.spyOn(db.appSettings, 'put').mockResolvedValue('lastBackupAt' as never);
+    vi.spyOn(db.exercises, 'toArray').mockResolvedValue([]);
+    vi.spyOn(db.presets, 'toArray').mockResolvedValue([]);
+    vi.spyOn(db.sessions, 'toArray').mockResolvedValue([]);
+    vi.spyOn(db.equipmentProfiles, 'toArray').mockResolvedValue([]);
+    vi.spyOn(db.appSettings, 'toArray').mockResolvedValue([
+      { key: 'defaultUnit', value: 'lb' },
+      { key: 'geminiApiKey', value: 'AIzaSECRET_DO_NOT_EXPORT' },
+      { key: 'geminiModel', value: 'gemini-3.8-flash' },
+    ]);
+    const sampleProfile = {
+      id: 'mp-export-1',
+      exerciseId: 'ex-hip-thrust-machine',
+      detectedName: 'Hip Thrust Machine',
+      confidence: 'high' as const,
+      adjustments: [{ label: 'Seat', guidance: 'Line up pivot', mySetting: '4' }],
+      formCues: ['Drive through heels'],
+      commonMistakes: ['Rushing reps'],
+      createdAt: '2026-12-27T00:00:00Z',
+      updatedAt: '2026-12-27T00:00:00Z',
+    };
+    vi.spyOn(db.machineProfiles, 'toArray').mockResolvedValue([sampleProfile]);
+
+    const payload = await exportFullBackupJSON();
+    expect(payload.schemaVersion).toBe(3);
+    expect(payload.machineProfiles).toEqual([sampleProfile]);
+    expect(payload.settings.some((s) => s.key === 'geminiApiKey')).toBe(false);
+    expect(payload.settings.some((s) => s.key === 'geminiModel')).toBe(true);
+    expect('pendingScans' in payload).toBe(false);
+    expect(putSpy).toHaveBeenCalled();
+
+    vi.restoreAllMocks();
   });
 });

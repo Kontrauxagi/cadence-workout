@@ -7,6 +7,7 @@ import {
   type EquipmentProfile,
   type Exercise,
   type FullBackupPayload,
+  type ScannedMachineProfile,
   type SetLog,
   type WeightUnit,
   type WorkoutPreset,
@@ -301,23 +302,28 @@ export async function exportFullBackupJSON(): Promise<FullBackupPayload> {
   await db.appSettings.put({ key: 'lastBackupAt', value: exportedAt });
   await db.appSettings.put({ key: 'workoutsSinceBackup', value: 0 });
 
-  const [exercises, presets, sessions, settings, equipmentProfiles] =
+  const [exercises, presets, sessions, rawSettings, equipmentProfiles, machineProfiles] =
     await Promise.all([
       db.exercises.toArray(),
       db.presets.toArray(),
       db.sessions.toArray(),
       db.appSettings.toArray(),
       db.equipmentProfiles.toArray(),
+      db.machineProfiles.toArray(),
     ]);
 
+  // Never export the user's private Gemini API key into JSON backup files
+  const settings = rawSettings.filter((s) => s.key !== 'geminiApiKey');
+
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     exportedAt,
     exercises,
     presets,
     sessions,
     settings,
     equipmentProfiles,
+    machineProfiles,
   };
 }
 
@@ -392,6 +398,20 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
     ? (obj.equipmentProfiles as EquipmentProfile[])
     : undefined;
 
+  const machineProfiles: ScannedMachineProfile[] | undefined = Array.isArray(
+    obj.machineProfiles
+  )
+    ? (obj.machineProfiles.filter(
+        (mp): mp is ScannedMachineProfile =>
+          Boolean(
+            mp &&
+              typeof mp === 'object' &&
+              typeof (mp as ScannedMachineProfile).id === 'string' &&
+              typeof (mp as ScannedMachineProfile).exerciseId === 'string'
+          )
+      ) as ScannedMachineProfile[])
+    : undefined;
+
   return {
     valid: true,
     payload: {
@@ -405,33 +425,55 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
       sessions: obj.sessions as WorkoutSession[],
       settings,
       equipmentProfiles,
+      machineProfiles,
     },
   };
 }
 
 /**
- * Atomically restores full IndexedDB state from a validated v1 or v2 JSON backup payload.
+ * Atomically restores full IndexedDB state from a validated v1, v2, or v3 JSON backup payload.
+ * Preserves the device's existing Gemini API key if not present in the backup.
  */
 export async function importFullBackupJSON(
   raw: unknown
-): Promise<{ exercises: number; presets: number; sessions: number }> {
+): Promise<{
+  exercises: number;
+  presets: number;
+  sessions: number;
+  machineProfiles: number;
+}> {
   const result = validateBackupPayload(raw);
   if (!result.valid || !result.payload) {
     throw new Error(result.error ?? 'Invalid backup file.');
   }
 
-  const { exercises, presets, sessions, settings, equipmentProfiles } =
-    result.payload;
+  const {
+    exercises,
+    presets,
+    sessions,
+    settings,
+    equipmentProfiles,
+    machineProfiles,
+  } = result.payload;
 
   await db.transaction(
     'rw',
-    [db.exercises, db.presets, db.sessions, db.appSettings, db.equipmentProfiles],
+    [
+      db.exercises,
+      db.presets,
+      db.sessions,
+      db.appSettings,
+      db.equipmentProfiles,
+      db.machineProfiles,
+    ],
     async () => {
+      const existingApiKey = await db.appSettings.get('geminiApiKey');
       await db.exercises.clear();
       await db.presets.clear();
       await db.sessions.clear();
       await db.appSettings.clear();
       if (equipmentProfiles) await db.equipmentProfiles.clear();
+      if (machineProfiles) await db.machineProfiles.clear();
 
       if (exercises.length > 0) await db.exercises.bulkPut(exercises);
       if (presets.length > 0) await db.presets.bulkPut(presets);
@@ -448,8 +490,15 @@ export async function importFullBackupJSON(
         );
       }
       if (settings.length > 0) await db.appSettings.bulkPut(settings);
+      // Preserve on-device API key if backup did not include one
+      if (existingApiKey && !settings.some((s) => s.key === 'geminiApiKey')) {
+        await db.appSettings.put(existingApiKey);
+      }
       if (equipmentProfiles && equipmentProfiles.length > 0) {
         await db.equipmentProfiles.bulkPut(equipmentProfiles);
+      }
+      if (machineProfiles && machineProfiles.length > 0) {
+        await db.machineProfiles.bulkPut(machineProfiles);
       }
       await db.appSettings.put({ key: 'seedVersion', value: 2 });
     }
@@ -461,6 +510,7 @@ export async function importFullBackupJSON(
     exercises: exercises.length,
     presets: presets.length,
     sessions: sessions.length,
+    machineProfiles: machineProfiles?.length ?? 0,
   };
 }
 

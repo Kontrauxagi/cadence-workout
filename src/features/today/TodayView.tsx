@@ -13,6 +13,7 @@ import {
 import type {
   EquipmentProfile,
   Exercise,
+  PendingMachineScan,
   WeightUnit,
   WorkoutPreset,
   WorkoutSession,
@@ -23,6 +24,7 @@ import {
   getNextSuggestedPreset,
 } from '../../utils/calculations';
 import { Button } from '../../components/ui/Button';
+import { PendingScansBanner } from '../scanner/PendingScansBanner';
 
 interface TodayViewProps {
   presets: WorkoutPreset[];
@@ -30,12 +32,14 @@ interface TodayViewProps {
   sessions: WorkoutSession[];
   activeSession?: WorkoutSession;
   activeProfile?: EquipmentProfile;
+  pendingScans?: PendingMachineScan[];
   preferredUnit: WeightUnit;
   userBodyweightLb: number;
   onStartPreset: (preset: WorkoutPreset) => Promise<void>;
   onStartBlankGym: () => Promise<void>;
   onStartQuickLog: () => Promise<void>;
   onOpenProfiles: () => void;
+  onOpenPendingScans?: () => void;
   onResumeActive: () => void;
 }
 
@@ -45,12 +49,14 @@ export function TodayView({
   sessions,
   activeSession,
   activeProfile,
+  pendingScans = [],
   preferredUnit,
   userBodyweightLb,
   onStartPreset,
   onStartBlankGym,
   onStartQuickLog,
   onOpenProfiles,
+  onOpenPendingScans,
   onResumeActive,
 }: TodayViewProps) {
   const exerciseMap = useMemo(
@@ -142,6 +148,13 @@ export function TodayView({
           </div>
         </div>
       </header>
+
+      {onOpenPendingScans && (
+        <PendingScansBanner
+          pendingScans={pendingScans}
+          onOpenQueue={onOpenPendingScans}
+        />
+      )}
 
       {/* Next Up Rotation Card */}
       {nextPreset && (
