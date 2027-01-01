@@ -173,10 +173,10 @@ export function MachineSetupBasicsModal({
         </section>
 
         {/* First-Rep Safety Check */}
-        <section className="p-4 rounded-2xl bg-emeraldset-500/10 border border-emeraldset-500/35 flex items-start gap-3">
-          <ShieldCheck className="w-5 h-5 text-emeraldset-400 shrink-0 mt-0.5" />
+        <section className="p-4 rounded-2xl bg-violetset-500/10 border border-violetset-500/35 flex items-start gap-3">
+          <ShieldCheck className="w-5 h-5 text-violetset-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-emeraldset-400">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-violetset-400">
               First-Rep Safety Check
             </h3>
             <p className="text-xs text-slate-200 leading-relaxed">

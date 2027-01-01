@@ -100,14 +100,14 @@ export function RestTimerBar({
       <div
         className={`max-w-xl mx-auto pointer-events-auto rounded-2xl border shadow-2xl overflow-hidden transition-colors ${
           isDone
-            ? 'bg-emeraldset-600/20 border-emeraldset-500/50 backdrop-blur-md'
+            ? 'bg-violetset-600/20 border-violetset-500/50 backdrop-blur-md'
             : 'bg-obsidian-850/95 border-cadence-500/35 backdrop-blur-md'
         }`}
       >
         <div className="h-1 bg-white/5 w-full">
           <div
             className={`h-full transition-all duration-300 ${
-              isDone ? 'bg-emeraldset-400' : 'bg-cadence-500'
+              isDone ? 'bg-violetset-400' : 'bg-cadence-500'
             }`}
             style={{ width: `${pct}%` }}
           />
@@ -118,7 +118,7 @@ export function RestTimerBar({
             <div
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 isDone
-                  ? 'bg-emeraldset-500 text-obsidian-950'
+                  ? 'bg-violetset-500 text-white'
                   : 'bg-cadence-500/15 text-cadence-400'
               }`}
             >
@@ -129,7 +129,7 @@ export function RestTimerBar({
                 <span
                   id="rest-timer-countdown"
                   className={`font-mono text-xl font-bold tabular-nums leading-none ${
-                    isDone ? 'text-emeraldset-400' : 'text-white'
+                    isDone ? 'text-violetset-400' : 'text-white'
                   }`}
                 >
                   {isDone ? 'READY' : formatSecondsMMSS(remainingSec)}

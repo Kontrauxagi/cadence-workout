@@ -19,13 +19,13 @@ export function Toast({ toast }: { toast: ToastState | null }) {
         className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl text-sm font-semibold shadow-xl border backdrop-blur-md ${
           isError
             ? 'bg-red-950/90 text-red-100 border-red-500/40'
-            : 'bg-obsidian-800/95 text-slate-100 border-emeraldset-500/35'
+            : 'bg-obsidian-800/95 text-slate-100 border-violetset-500/35'
         }`}
       >
         {isError ? (
           <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
         ) : (
-          <CheckCircle2 className="w-4 h-4 text-emeraldset-400 shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-violetset-400 shrink-0" />
         )}
         <span>{toast.message}</span>
       </div>

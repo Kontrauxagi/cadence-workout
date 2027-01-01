@@ -129,7 +129,7 @@ export function SwapExerciseModal({
                         {ex.name}
                       </p>
                       {isAlternativeEquipment && (
-                        <span className="px-1.5 py-0.5 rounded bg-obsidian-950/80 border border-white/10 text-[10px] font-bold uppercase text-emeraldset-400">
+                        <span className="px-1.5 py-0.5 rounded bg-obsidian-950/80 border border-white/10 text-[10px] font-bold uppercase text-violetset-400">
                           {ex.category}
                         </span>
                       )}
@@ -147,7 +147,7 @@ export function SwapExerciseModal({
 
         {!stationTakenOnly && suggested.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emeraldset-400">
+            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violetset-400">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Recommended Quick Swaps</span>
             </div>
@@ -161,7 +161,7 @@ export function SwapExerciseModal({
                     setQuery('');
                     onSelectReplacement(ex);
                   }}
-                  className="w-full min-h-[56px] p-3.5 rounded-2xl bg-emeraldset-500/10 border border-emeraldset-500/35 hover:bg-emeraldset-500/15 text-left flex items-center justify-between gap-3 transition-colors"
+                  className="w-full min-h-[56px] p-3.5 rounded-2xl bg-violetset-500/10 border border-violetset-500/35 hover:bg-violetset-500/15 text-left flex items-center justify-between gap-3 transition-colors"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-white truncate">
@@ -171,7 +171,7 @@ export function SwapExerciseModal({
                       {ex.category} • {ex.muscleGroups.join(', ')}
                     </p>
                   </div>
-                  <ArrowRightLeft className="w-4 h-4 text-emeraldset-400 shrink-0" />
+                  <ArrowRightLeft className="w-4 h-4 text-violetset-400 shrink-0" />
                 </button>
               ))}
             </div>

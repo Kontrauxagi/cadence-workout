@@ -355,7 +355,7 @@ export function ExerciseBlockCard({
             {blockVolume > 0 && (
               <>
                 <span>•</span>
-                <span className="font-mono tabular-nums text-emeraldset-400 font-semibold">
+                <span className="font-mono tabular-nums text-violetset-400 font-semibold">
                   {Math.round(blockVolume).toLocaleString()} {blockUnit}
                 </span>
               </>
@@ -516,7 +516,7 @@ export function ExerciseBlockCard({
                     <span
                       className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
                         activeMachineProfile.confidence === 'high'
-                          ? 'bg-emeraldset-500/20 text-emeraldset-400'
+                          ? 'bg-violetset-500/20 text-violetset-400'
                           : activeMachineProfile.confidence === 'medium'
                           ? 'bg-amber-500/20 text-amber-300'
                           : 'bg-red-500/20 text-red-300'
@@ -571,7 +571,7 @@ export function ExerciseBlockCard({
                 </div>
               )}
 
-              <p className="text-[10px] text-emeraldset-300 bg-emeraldset-500/10 border border-emeraldset-500/25 rounded-lg px-2.5 py-1.5">
+              <p className="text-[10px] text-violetset-300 bg-violetset-500/10 border border-violetset-500/25 rounded-lg px-2.5 py-1.5">
                 Safety: Always test a new machine with no weight or the lightest pin on Rep 1.
               </p>
             </div>
@@ -730,7 +730,7 @@ export function ExerciseBlockCard({
                 <div
                   className={`grid grid-cols-[46px_1fr_1fr_48px] gap-1.5 items-center p-1.5 rounded-2xl border transition-colors ${
                     set.completed
-                      ? 'bg-emeraldset-500/10 border-emeraldset-500/35'
+                      ? 'bg-violetset-500/10 border-violetset-500/35'
                       : 'bg-obsidian-900/60 border-white/5'
                   }`}
                 >
@@ -814,7 +814,7 @@ export function ExerciseBlockCard({
                     }}
                     className={`min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center transition-all active:scale-95 ${
                       set.completed
-                        ? 'bg-emeraldset-500 text-obsidian-950 shadow-sm shadow-emeraldset-500/30'
+                        ? 'bg-violetset-500 text-white shadow-sm shadow-violetset-500/35'
                         : 'bg-obsidian-950 border border-white/15 text-slate-400 hover:text-white hover:border-white/30'
                     }`}
                   >

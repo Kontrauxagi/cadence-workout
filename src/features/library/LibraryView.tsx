@@ -221,7 +221,7 @@ export function LibraryView({
                         </span>
                       )}
                       {savedProfiles.length > 0 && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emeraldset-500/15 border border-emeraldset-500/30 text-[11px] font-bold text-emeraldset-400">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violetset-500/15 border border-violetset-500/30 text-[11px] font-bold text-violetset-400">
                           <Bookmark className="w-3 h-3" />
                           My Gym
                         </span>

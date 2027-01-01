@@ -20,7 +20,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   danger:
     'bg-red-500/15 text-red-300 font-semibold border border-red-500/30 hover:bg-red-500/25 active:scale-[0.98]',
   success:
-    'bg-emeraldset-500 text-obsidian-950 font-bold hover:bg-emeraldset-400 active:scale-[0.98]',
+    'bg-violetset-600 text-white font-bold hover:bg-violetset-500 active:scale-[0.98]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

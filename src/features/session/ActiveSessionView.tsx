@@ -399,10 +399,14 @@ export function ActiveSessionView({
       {/* Hidden native iOS 17.4+/18+ Taptic switch input */}
       <label
         id="cadence-ios-taptic-label"
-        className="sr-only"
+        className="fixed top-0 left-0 w-px h-px opacity-0 pointer-events-none overflow-hidden"
         aria-hidden="true"
       >
-        <input type="checkbox" {...({ switch: '' } as Record<string, string>)} />
+        <input
+          type="checkbox"
+          tabIndex={-1}
+          {...({ switch: '' } as Record<string, string>)}
+        />
       </label>
 
       {/* Sticky Runner Header */}

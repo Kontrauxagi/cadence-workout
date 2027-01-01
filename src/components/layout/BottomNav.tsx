@@ -52,7 +52,7 @@ export function BottomNav({
                 {id === 'today' && hasActiveSession && (
                   <span
                     aria-hidden="true"
-                    className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-emeraldset-400"
+                    className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-violetset-400"
                   />
                 )}
               </div>

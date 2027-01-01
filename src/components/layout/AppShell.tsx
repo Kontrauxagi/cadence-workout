@@ -148,14 +148,14 @@ export function AppShell({
             id="sticky-resume-workout-banner"
             type="button"
             onClick={onResumeActiveSession}
-            className="max-w-xl mx-auto w-full min-h-[52px] px-4 py-2.5 rounded-2xl bg-emeraldset-500/15 border border-emeraldset-500/40 text-left flex items-center justify-between gap-3 hover:bg-emeraldset-500/20 active:scale-[0.99] transition-all"
+            className="max-w-xl mx-auto w-full min-h-[52px] px-4 py-2.5 rounded-2xl bg-violetset-500/15 border border-violetset-500/40 text-left flex items-center justify-between gap-3 hover:bg-violetset-500/20 active:scale-[0.99] transition-all"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-emeraldset-500 text-obsidian-950 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-violetset-500 text-white flex items-center justify-center shrink-0">
                 <Play className="w-4 h-4 fill-current" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-emeraldset-400 truncate">
+                <p className="text-sm font-bold text-violetset-400 truncate">
                   Resume Active Workout
                 </p>
                 <p className="text-xs text-slate-300 truncate">
@@ -166,7 +166,7 @@ export function AppShell({
                 </p>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-emeraldset-400 shrink-0" />
+            <ArrowRight className="w-4 h-4 text-violetset-400 shrink-0" />
           </button>
         </div>
       )}

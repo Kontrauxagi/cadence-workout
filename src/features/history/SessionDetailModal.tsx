@@ -185,7 +185,7 @@ export function SessionDetailModal({
             <p className="text-[11px] uppercase font-bold text-slate-400">
               Volume
             </p>
-            <p className="font-mono text-base font-bold text-emeraldset-400 tabular-nums">
+            <p className="font-mono text-base font-bold text-violetset-400 tabular-nums">
               {stats.totalVolume.toLocaleString()} {stats.volumeUnit}
             </p>
           </div>
@@ -322,7 +322,7 @@ export function SessionDetailModal({
                             {s.weight ?? 0} {s.unit} × {s.reps ?? 0} reps
                           </span>
                         )}
-                        <span className="font-mono text-emeraldset-400 tabular-nums shrink-0">
+                        <span className="font-mono text-violetset-400 tabular-nums shrink-0">
                           {vol} {s.unit}
                         </span>
                       </div>

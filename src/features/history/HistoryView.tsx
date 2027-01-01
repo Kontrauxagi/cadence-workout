@@ -440,7 +440,7 @@ export function HistoryView({
                   <span className="text-slate-600">•</span>
                   <span>{stats.totalReps} reps</span>
                   <span className="text-slate-600">•</span>
-                  <span className="text-emeraldset-400 font-bold">
+                  <span className="text-violetset-400 font-bold">
                     {stats.totalVolume.toLocaleString()} {stats.volumeUnit}
                   </span>
                   {stats.cardioMinutes > 0 && (

@@ -130,7 +130,7 @@ export function FinishWorkoutModal({
             onClick={handleCopyMarkdown}
           >
             {copied ? (
-              <Check className="w-4 h-4 text-emeraldset-400" />
+              <Check className="w-4 h-4 text-violetset-400" />
             ) : (
               <Copy className="w-4 h-4" />
             )}

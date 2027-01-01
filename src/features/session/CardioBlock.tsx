@@ -61,7 +61,7 @@ export function CardioBlock({ exercise, sets, onUpdateSet }: CardioBlockProps) {
             data-cardio-profile={profile}
             className={`p-3 rounded-2xl border space-y-3 transition-colors ${
               set.completed
-                ? 'bg-emeraldset-500/10 border-emeraldset-500/35'
+                ? 'bg-violetset-500/10 border-violetset-500/35'
                 : 'bg-obsidian-900/70 border-white/5'
             }`}
           >
@@ -620,7 +620,7 @@ export function CardioBlock({ exercise, sets, onUpdateSet }: CardioBlockProps) {
               }
               className={`w-full min-h-[44px] rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-colors ${
                 set.completed
-                  ? 'bg-emeraldset-500 text-obsidian-950'
+                  ? 'bg-violetset-600 text-white'
                   : 'bg-obsidian-800 text-slate-200 border border-white/10 hover:bg-obsidian-700'
               }`}
             >

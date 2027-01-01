@@ -166,7 +166,7 @@ export function SettingsView({
             </h2>
           </div>
           {settings.geminiApiKey && (
-            <span className="px-2 py-0.5 rounded-full bg-emeraldset-500/20 text-[10px] font-bold text-emeraldset-400 inline-flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-full bg-violetset-500/20 text-[10px] font-bold text-violetset-400 inline-flex items-center gap-1">
               <CheckCircle2 className="w-3 h-3" />
               Saved
             </span>
@@ -245,7 +245,7 @@ export function SettingsView({
             id="gemini-key-status"
             className={`text-xs rounded-xl px-3 py-2 border ${
               keyStatus.ok
-                ? 'bg-emeraldset-500/10 border-emeraldset-500/35 text-emeraldset-300'
+                ? 'bg-violetset-500/10 border-violetset-500/35 text-violetset-300'
                 : 'bg-red-500/10 border-red-500/35 text-red-300'
             }`}
           >
@@ -382,7 +382,7 @@ export function SettingsView({
           <span
             className={`px-2.5 py-1 rounded-full text-xs font-bold ${
               settings.restTimerSound
-                ? 'bg-emeraldset-500/20 text-emeraldset-400'
+                ? 'bg-violetset-500/20 text-violetset-400'
                 : 'bg-white/5 text-slate-400'
             }`}
           >
@@ -405,7 +405,7 @@ export function SettingsView({
           <span
             className={`px-2.5 py-1 rounded-full text-xs font-bold ${
               settings.restTimerVibration
-                ? 'bg-emeraldset-500/20 text-emeraldset-400'
+                ? 'bg-violetset-500/20 text-violetset-400'
                 : 'bg-white/5 text-slate-400'
             }`}
           >
@@ -418,12 +418,12 @@ export function SettingsView({
       <div className="surface-card rounded-3xl p-4 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <HardDrive className="w-4 h-4 text-emeraldset-400" />
+            <HardDrive className="w-4 h-4 text-violetset-400" />
             <h2 className="text-sm font-bold text-white">
               Offline Database &amp; JSON Backup
             </h2>
           </div>
-          <span className="text-[11px] font-mono text-emeraldset-400">
+          <span className="text-[11px] font-mono text-violetset-400">
             IndexedDB v3
           </span>
         </div>

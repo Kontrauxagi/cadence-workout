@@ -271,7 +271,7 @@ export function TodayView({
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emeraldset-400">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-violetset-400">
                   <Building2 className="w-3.5 h-3.5" />
                   Commercial Gym
                 </span>
@@ -282,7 +282,7 @@ export function TodayView({
                   Machines, cables, Smith, benches &amp; cardio consoles.
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-emeraldset-500/15 border border-emeraldset-500/30 flex items-center justify-center text-emeraldset-400 shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-violetset-500/15 border border-violetset-500/30 flex items-center justify-center text-violetset-400 shrink-0">
                 <Dumbbell className="w-4 h-4" />
               </div>
             </div>
@@ -365,7 +365,7 @@ export function TodayView({
             </div>
             <div>
               <p className="text-[11px] text-slate-400">Sets Logged</p>
-              <p className="font-mono text-sm font-bold text-emeraldset-400 tabular-nums mt-0.5">
+              <p className="font-mono text-sm font-bold text-violetset-400 tabular-nums mt-0.5">
                 {lastStats.completedWorkingSets} sets
               </p>
               <p className="text-[11px] text-slate-400 font-mono tabular-nums">

@@ -180,7 +180,7 @@ export function ScanResultReview({
 
   const confidenceStyle =
     initialResult.confidence === 'high'
-      ? 'bg-emeraldset-500/20 text-emeraldset-400 border-emeraldset-500/40'
+      ? 'bg-violetset-500/20 text-violetset-400 border-violetset-500/40'
       : initialResult.confidence === 'medium'
       ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
       : 'bg-red-500/20 text-red-300 border-red-500/40';
@@ -190,10 +190,10 @@ export function ScanResultReview({
       {/* Safety Reminder Banner (Always shown!) */}
       <div
         id="scan-safety-banner"
-        className="p-3 rounded-2xl bg-emeraldset-500/10 border border-emeraldset-500/35 flex items-start gap-2.5"
+        className="p-3 rounded-2xl bg-violetset-500/10 border border-violetset-500/35 flex items-start gap-2.5"
       >
-        <ShieldCheck className="w-4 h-4 text-emeraldset-400 shrink-0 mt-0.5" />
-        <p className="text-xs text-emeraldset-200 leading-relaxed">
+        <ShieldCheck className="w-4 h-4 text-violetset-400 shrink-0 mt-0.5" />
+        <p className="text-xs text-violetset-200 leading-relaxed">
           <strong className="text-white">Safety Reminder:</strong> Always test a
           new machine with no weight or the lightest pin on Rep 1.
         </p>
